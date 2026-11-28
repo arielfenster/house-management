@@ -33,7 +33,7 @@ Private-task **UI** is deferred (D15), but the policies below are implemented an
 | shopping_sections, shopping_items | member | member | member | member |
 | gift_cards (Phase 4, shared-only, D30) | member | member, `created_by=auth.uid()` | member (all but `household_id`/`created_by`; `balance_updated_at` trigger-only) | member (also via `spend_gift_card`, security invoker) |
 | gift-card attachments | existing `household-files` storage policies (member of the path's household) | | | |
-| push_subscriptions | own | own | own | own |
+| push_subscriptions | own | `save_push_subscription` RPC only (security definer; takes an endpoint over from another account) | none | own |
 | reminder_log | none | service role | service role | service role |
 
 **Private rows require current membership.** A private note/task is visible to its creator only while the creator is still a member of that household (a user who leaves loses access). `household_id` and `created_by` are immutable after insert (column privileges); only the creator may change `visibility` (trigger `only_creator_can_change_visibility`).
@@ -52,7 +52,7 @@ Implemented in FILES-002 (`supabase/migrations/*_files_storage.sql`): bucket lim
 - No service role anywhere in the feature.
 
 ## Server-route guidelines
-- Use `serverSupabaseClient(event)` (user context) by default. `serverSupabaseServiceRole` only in: `/api/cron/reminders` (authenticated by shared secret header compared in constant time) and nowhere else without an entry in 07-DECISIONS.md.
+- Use `serverSupabaseClient(event)` (user context) by default. `serverSupabaseServiceRole` only in: `/api/cron/reminders` (authenticated by shared secret header `x-cron-secret`, compared in constant time; implemented NOTIF-007) and nowhere else without an entry in 07-DECISIONS.md. `POST /api/push/test` runs as the user (own subscriptions only).
 - Validate all input with valibot; never trust `household_id` from the client for authorization — RLS decides.
 
 ## Required automated tests (Vitest against a local Supabase, using real JWT-scoped clients)

@@ -37,3 +37,10 @@ Enable on device; reminders arrive for upcoming recurring tasks with the app clo
 
 ## 12. Verification
 Vitest: eligibility function (timezone/hour/offset cases), dedup (concurrent claims), subscription cleanup with mocked `web-push`. Manual: real-device push (Android Chrome; iOS installed PWA). Playwright: settings UI states.
+
+## Implementation notes (Phase 5, 2026-11-29)
+- **Page** (`/notifications`): *This device* (on: test + turn off; off: turn on; blocked / iPhone-not-installed / unsupported explained), *When to remind me* (master switch "Remind me about repeating tasks" = `profiles.notifications_enabled`, days before, hour; saved on change), *Upcoming reminders* (next 10 for me, tap opens the task).
+- **Task form:** "Remind me" for repeating tasks only: Default (the profile value) / On the due date / N days before.
+- **Rules** (`shared/reminders.ts`): reminder date = due date − days; sent from the reminder hour on that date until the end of the due date (household timezone), once per (task, user, due date). Message: title = task, body "Due today" / "Due tomorrow" / "Due in N days"; tap opens `/tasks?task=<id>`.
+- **Job:** pg_cron at minute 0 → pg_net POST `/api/cron/reminders` (`x-cron-secret`) → `server/utils/reminders.ts` (service role): claim `reminder_log` row, then push to every device of the user; 404/410 deletes the subscription, other errors set `last_error_at` and log `failed`.
+- **Env:** `NUXT_PUBLIC_VAPID_PUBLIC_KEY`, `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT`, `NUXT_CRON_SECRET`, `SUPABASE_SECRET_KEY` (cron route); Vault `reminders_url`, `cron_secret` (08 "Reminder job").

@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test'
+import { ROUTES } from '../shared/routes'
+import { signUpWithHousehold, waitForHydration } from './support/session'
+import { deleteUser, newUser } from './support/users'
+
+// NOTIF-004/005/009: the Notifications page (device section, defaults saved on change, upcoming reminders) and the
+// per-task "Remind me" override. A real push subscription needs a push service and a real device (NOTIF-010), so
+// the device section is checked in its "off" state only.
+
+test('reminder defaults, upcoming reminders and the per-task override', async ({ page }, testInfo) => {
+  const user = newUser(`notif-${testInfo.project.name}`)
+
+  try {
+    await signUpWithHousehold(page, user)
+
+    // A repeating task due in 5 days.
+    await page.getByLabel('Quick add a task').fill('Clean AC filters')
+    await page.getByRole('button', { name: 'New task' }).click()
+    let sheet = page.getByRole('dialog', { name: 'New task' })
+    await sheet.getByRole('button', { name: 'Repeats' }).click()
+    const due = new Date()
+    due.setDate(due.getDate() + 5)
+    const dueIso = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`
+    await sheet.getByLabel('First due').fill(dueIso)
+    await expect(sheet.getByLabel('Remind me')).toHaveValue('')
+    await expect(sheet.getByLabel('Remind me').locator('option').first()).toHaveText('Default (1 day before)')
+    await sheet.getByRole('button', { name: 'Add task' }).click()
+    await expect(sheet).toBeHidden()
+
+    // Notifications page: device section (not subscribed), defaults, upcoming list.
+    await page.goto(ROUTES.notifications)
+    await waitForHydration(page)
+    await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
+    await expect(page.getByTestId('push-status')).not.toHaveAttribute('data-status', 'checking', { timeout: 10_000 })
+    await expect(page.getByTestId('push-status')).not.toHaveAttribute('data-status', 'on')
+
+    const upcoming = page.getByRole('list', { name: 'Upcoming reminders' })
+    await expect(upcoming.getByRole('listitem').filter({ hasText: 'Clean AC filters' })).toContainText('09:00')
+
+    // Defaults save on change and survive a reload; the upcoming list follows them.
+    await page.getByLabel('Remind me', { exact: true }).selectOption('3')
+    await page.getByLabel('At', { exact: true }).selectOption('20')
+    await expect(upcoming.getByRole('listitem').filter({ hasText: 'Clean AC filters' })).toContainText('20:00')
+    await page.reload()
+    await waitForHydration(page)
+    await expect(page.getByLabel('Remind me', { exact: true })).toHaveValue('3')
+    await expect(page.getByLabel('At', { exact: true })).toHaveValue('20')
+
+    // Per-task override: 7 days before, set in the task form (tap the upcoming reminder to open it).
+    await upcoming.getByRole('link', { name: /Clean AC filters/ }).click()
+    sheet = page.getByRole('dialog', { name: 'Edit task' })
+    await expect(sheet.getByLabel('Remind me')).toBeVisible()
+    await expect(sheet.getByLabel('Remind me').locator('option').first()).toHaveText('Default (3 days before)')
+    await sheet.getByLabel('Remind me').selectOption('7')
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await expect(sheet).toBeHidden()
+    await page.reload()
+    await waitForHydration(page)
+    await page.getByRole('list', { name: 'Tasks' }).getByRole('button', { name: /Clean AC filters/ }).first().click()
+    await expect(page.getByRole('dialog', { name: 'Edit task' }).getByLabel('Remind me')).toHaveValue('7')
+  } finally {
+    await deleteUser(user.email)
+  }
+})
