@@ -11,7 +11,7 @@
 | App | https://house-management-puce.vercel.app (Vercel Hobby, Git integration: every push to `main` deploys; PRs get preview deploys) |
 | Functions region | `fra1`, set in `nuxt.config.ts` (`nitro.vercel.functions.regions`) to sit next to the database |
 | Supabase | project `house-management`, ref `tblaawpxvpttnwhskmbm`, region `eu-central-1` (Frankfurt), Free plan, Postgres 17 |
-| Vercel env vars | `SUPABASE_URL`, `SUPABASE_KEY` (publishable) only. `SUPABASE_SECRET_KEY` is **not** set: no server code uses it yet; add it when the first server route needs it (Phase 5 cron). `NUXT_GIFT_CARD_SECRET_KEY` is added in GIFT-011 (Phase 4) |
+| Vercel env vars | `SUPABASE_URL`, `SUPABASE_KEY` (publishable), `NUXT_GIFT_CARD_SECRET_KEY` (Production, set 2026-11-28 for Phase 4; read at runtime, never in the build; backed up in a password manager). `SUPABASE_SECRET_KEY` is **not** set: no server code uses it yet; add it when the first server route needs it (Phase 5 cron) |
 
 Project creation choices: Data API on, "Grant API access to new tables automatically" on (same as local/CI; every migration revokes and grants explicitly), "Enable RLS on new tables automatically" on (safety net; migrations enable RLS explicitly).
 
