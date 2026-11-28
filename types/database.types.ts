@@ -51,6 +51,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"gift_cards": {
+                  Row: {
+                    "access_type": string,"attachment_mime": string | null,"attachment_name": string | null,"attachment_path": string | null,"attachment_size": number | null,"balance_updated_at": string | null,"code_secret": string | null,"created_at": string,"created_by": string | null,"currency": string,"current_balance": number | null,"expires_on": string | null,"household_id": string,"id": string,"instructions": string | null,"merchant": string,"name": string | null,"pin_secret": string | null,"updated_at": string,"website_url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "access_type": string,"attachment_mime"?: string | null,"attachment_name"?: string | null,"attachment_path"?: string | null,"attachment_size"?: number | null,"balance_updated_at"?: string | null,"code_secret"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"current_balance"?: number | null,"expires_on"?: string | null,"household_id": string,"id"?: string,"instructions"?: string | null,"merchant": string,"name"?: string | null,"pin_secret"?: string | null,"updated_at"?: string,"website_url"?: string | null
+                  }
+                  Update: {
+                    "access_type"?: string,"attachment_mime"?: string | null,"attachment_name"?: string | null,"attachment_path"?: string | null,"attachment_size"?: number | null,"balance_updated_at"?: string | null,"code_secret"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"current_balance"?: number | null,"expires_on"?: string | null,"household_id"?: string,"id"?: string,"instructions"?: string | null,"merchant"?: string,"name"?: string | null,"pin_secret"?: string | null,"updated_at"?: string,"website_url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gift_cards_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"household_members": {
                   Row: {
                     "household_id": string,"joined_at": string,"user_id": string
@@ -293,6 +313,11 @@ isOneToOne: false
                            },
 "join_household":
 { Args: { "p_invite_code": string }; Returns: string
+                           },
+"spend_gift_card":
+{ Args: { "p_amount": number,"p_id": string }; Returns: {
+              "attachment_path": string,"deleted": boolean,"remaining": number
+            }[]
                            },
 "uncomplete_task":
 { Args: { "p_completion_id"?: string,"p_task_id": string }; Returns: {

@@ -84,7 +84,7 @@ Ordering: fractional `position` (midpoint between neighbours); renormalize a sec
 Index: `(list_id, section_id, position)`.
 Implemented in SHOP-001: names are 1–50 chars (lists, sections) / 1–200 (items); items also have `updated_at`. Consistency of the denormalized columns is enforced by composite foreign keys: sections and items reference `shopping_lists (id, household_id)`, and items reference `shopping_sections (id, list_id)` (so an item's section is always in its own list). `household_id`/`list_id` are immutable (column privileges). Clients may supply `id` on insert (optimistic rows keep their id; realtime echoes match by id). The list is inserted by `private.seed_shopping_list` from `create_household`, existing households were backfilled. Clients cannot insert or delete lists in v1 (only rename).
 
-### gift_cards (Phase 4 — features/GIFT-CARDS.md)
+### gift_cards (Phase 4 — features/GIFT-CARDS.md; implemented in GIFT-001, `supabase/migrations/*_gift_cards.sql`)
 One table, no history table (spending only changes `current_balance`). A new table rather than a reuse of `files`/`notes`: cards need balance rules and secrets that neither has (D26). Household-shared only, like files and shopping (D30): no `visibility` column.
 | Column | Notes |
 |---|---|
@@ -98,7 +98,7 @@ One table, no history table (spending only changes `current_balance`). A new tab
 | currency text not null default `'ILS'` | check `^[A-Z]{3}$`; the UI offers the fixed list ILS/USD/EUR/GBP (D29) |
 | balance_updated_at timestamptz null | set by trigger whenever `current_balance` changes (incl. insert with a balance); not client-writable |
 | expires_on date null | household-local calendar date |
-| code_secret text null | redemption code / prepaid card number / number under the barcode, **ciphertext** (`v1:<iv>:<tag>:<data>`, base64url, D27) |
+| code_secret text null | redemption code / prepaid card number / number under the barcode, **ciphertext** (`v1:<iv>:<tag>:<data>`, base64url, D27); a format check rejects anything that is not this shape, so plaintext can't be stored by mistake; ≤ 1000 |
 | pin_secret text null | PIN, ciphertext |
 | website_url text null | ≤ 2000, check `^https?://` |
 | instructions text null | ≤ 2000 |
@@ -111,10 +111,10 @@ No type-specific required fields in the DB (all optional per spec); the UI clear
 RLS: `private.is_member(household_id)` for select/update/delete; insert also `created_by = auth.uid()` (same as files).
 
 **`spend_gift_card(p_id uuid, p_amount numeric)` → `(remaining numeric, deleted boolean, attachment_path text)`**, security invoker (RLS applies; clients may update/delete visible cards anyway, so nothing needs definer rights). Raises `invalid_amount` (null, ≤ 0, more than 2 decimals), `gift_card_not_found` (missing or another household's), `balance_unknown`, `insufficient_balance`. One transaction:
-1. `update gift_cards set current_balance = current_balance - p_amount where id = p_id and current_balance > p_amount returning …` → found: return remaining.
-2. else `delete from gift_cards where id = p_id and current_balance = p_amount returning attachment_path` → found: return deleted.
-3. else read the row to raise the right error.
-Each statement locks the row and, under READ COMMITTED, re-checks its `where` against the latest committed balance, so concurrent spends serialize: no negative balance, exactly one delete, the loser gets `insufficient_balance` or `gift_card_not_found`. The balance never passes through 0, so the `> 0` check holds. Manual balance updates are plain updates under RLS (with `.eq('current_balance', expected)` for undo); setting 0 goes through the delete route instead (D29).
+1. `select … for update` the card (RLS applies: another household's card is "not found").
+2. Unknown balance → `balance_unknown`; amount > balance → `insufficient_balance`.
+3. Amount = balance → delete the row and return `(0, true, attachment_path)`; otherwise subtract and return `(remaining, false, null)`.
+The row lock makes concurrent spends by both members run one after the other, and the second decides on the first one's result: no negative balance, exactly one delete, the loser gets `insufficient_balance` or `gift_card_not_found` (verified in GIFT-001, tested in GIFT-002). The balance never passes through 0, so the `> 0` check holds. Manual balance updates are plain updates under RLS (with `.eq('current_balance', expected)` for undo); setting 0 goes through the delete route instead (D29).
 Money: `numeric(12,2)` end to end; the client never does float arithmetic on balances (parses input to minor units, sums totals in integer minor units, formats with `Intl.NumberFormat`).
 
 ### push_subscriptions

@@ -1,6 +1,6 @@
 # Phase 4: Gift Cards
 
-Status: Not Started — planned 2026-11-28 (D26–D32)
+Status: In Progress — planned 2026-11-28 (D26–D32)
 
 ## Goal
 A household wallet for gift cards, vouchers and prepaid cards: find a card at the till, show its code/barcode, keep the latest known balance.
@@ -14,7 +14,7 @@ Phases 0–3 done (household model, `ResponsiveSheet`, the `household-files` buc
 ## Implementation
 Each task is implemented, verified and committed on its own (`GIFT-00X: …`).
 
-- [ ] GIFT-001: Migration — `gift_cards` table (checks, indexes), triggers (`updated_at`, `balance_updated_at`), column grants, RLS (`private.is_member`, shared-only); `spend_gift_card` RPC (security invoker); regenerate types. Apply to prod after local verification.
+- [x] GIFT-001: Migration — `gift_cards` table (checks, indexes), triggers (`updated_at`, `balance_updated_at`), column grants, RLS (`private.is_member`, shared-only); `spend_gift_card` RPC (security invoker); regenerate types. Apply to prod after local verification. Done 2026-11-28: `20261128170000_gift_cards.sql`; spend locks the row first (03); ciphertext format check on `code_secret`/`pin_secret`; smoke-tested locally (RLS, validation, concurrent spends); applied to prod (RLS on, 4 policies, RPC security invoker, no anon access).
 - [ ] GIFT-002: RLS, storage and RPC tests (`supabase/tests/rls/gift-cards.test.ts`, `supabase/tests/gift-cards/spend.test.ts`): A1/A2/B1/anon isolation, spoofed `created_by`/`household_id`, immutability, `balance_updated_at` not client-writable, attachment objects under `{household}/{card id}/…` readable by A2 and not by B1/anon; spend validation (≤ 0, > 2 decimals, > balance, unknown balance, other household), exact-zero delete, **concurrent spends** on separate connections.
 - [ ] GIFT-003: Shared logic + tests — `shared/gift-cards.ts` (types/labels, field matrix per access type, money parse/format via minor units, totals per currency, expiry tone with `localToday`, search/filter/sort incl. filter state ↔ URL query parsing) and `shared/validation/gift-cards.ts` (form, spend, balance, secrets schemas; error code → message).
 - [ ] GIFT-004: Secrets — `server/utils/gift-card-secrets.ts` (AES-256-GCM with `node:crypto`, card id as AAD, versioned format) + `GET`/`PUT /api/gift-cards/:id/secrets` (as the user, `Cache-Control: no-store`); `GIFT_CARD_SECRET_KEY` in `runtimeConfig` (server only), `.env.example`, CI test key, bundle secret check extended; unit + route tests.
