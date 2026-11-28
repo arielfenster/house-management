@@ -14,6 +14,7 @@ auth.users ─1:1─ profiles
                                          ├─< notes
                                          ├─< tasks ─< task_completions
                                          ├─< shopping_lists ─< shopping_sections ─< shopping_items
+                                         ├─< gift_cards   (Phase 4; attachment object in bucket household-files)
 auth.users ─< push_subscriptions         └─ (timezone lives on households)
 tasks + users ─< reminder_log
 ```
@@ -82,6 +83,39 @@ Implemented in FILES-001 (`supabase/migrations/*_files.sql`): `file_groups` seed
 Ordering: fractional `position` (midpoint between neighbours); renormalize a section when gaps get tiny. Concurrent edits: last-write-wins per row; reorder only writes the moved row.
 Index: `(list_id, section_id, position)`.
 Implemented in SHOP-001: names are 1–50 chars (lists, sections) / 1–200 (items); items also have `updated_at`. Consistency of the denormalized columns is enforced by composite foreign keys: sections and items reference `shopping_lists (id, household_id)`, and items reference `shopping_sections (id, list_id)` (so an item's section is always in its own list). `household_id`/`list_id` are immutable (column privileges). Clients may supply `id` on insert (optimistic rows keep their id; realtime echoes match by id). The list is inserted by `private.seed_shopping_list` from `create_household`, existing households were backfilled. Clients cannot insert or delete lists in v1 (only rename).
+
+### gift_cards (Phase 4 — features/GIFT-CARDS.md)
+One table, no history table (spending only changes `current_balance`). A new table rather than a reuse of `files`/`notes`: cards need balance rules and secrets that neither has (D26). Household-shared only, like files and shopping (D30): no `visibility` column.
+| Column | Notes |
+|---|---|
+| id uuid PK | clients may supply it (optimistic insert; the attachment is uploaded under it) |
+| household_id uuid not null → households (cascade) | immutable |
+| created_by uuid default auth.uid() → auth.users **on delete set null** | immutable; as files (a card survives a deleted account) |
+| merchant text not null | 1–100 chars (trimmed) |
+| name text null | custom name, ≤ 100 |
+| access_type text not null | check in (`'code'`,`'barcode'`,`'account'`,`'prepaid'`,`'other'`) — a fixed behavior switch, not a user category, so a check (not a lookup table) |
+| current_balance numeric(12,2) null | null = unknown; check `current_balance > 0` (zero is never stored: the card is deleted instead) |
+| currency text not null default `'ILS'` | check `^[A-Z]{3}$`; the UI offers the fixed list ILS/USD/EUR/GBP (D29) |
+| balance_updated_at timestamptz null | set by trigger whenever `current_balance` changes (incl. insert with a balance); not client-writable |
+| expires_on date null | household-local calendar date |
+| code_secret text null | redemption code / prepaid card number / number under the barcode, **ciphertext** (`v1:<iv>:<tag>:<data>`, base64url, D27) |
+| pin_secret text null | PIN, ciphertext |
+| website_url text null | ≤ 2000, check `^https?://` |
+| instructions text null | ≤ 2000 |
+| attachment_path text null unique | `{household_id}/{id}/{uuid}.{ext}` in the existing `household-files` bucket (check, like `files_storage_path_check`; the card id as second segment fits the bucket's path rule and never collides with a file id) |
+| attachment_name text null, attachment_mime text null, attachment_size bigint null | all four attachment columns null together (check); size ≤ 15 MB |
+| created_at, updated_at timestamptz | `updated_at` by `private.set_updated_at` |
+Indexes: `(household_id, expires_on)` (list order; future expiry reminders), `(created_by)`. Search/filter/sort are client-side (as files) at this scale.
+Privileges: insert/update on all client columns except `household_id`/`created_by` (insert only) and `balance_updated_at` (trigger only); select, delete granted.
+No type-specific required fields in the DB (all optional per spec); the UI clears fields hidden for the chosen type. A barcode is stored only as the attachment image (D31); there is no barcode-value column.
+RLS: `private.is_member(household_id)` for select/update/delete; insert also `created_by = auth.uid()` (same as files).
+
+**`spend_gift_card(p_id uuid, p_amount numeric)` → `(remaining numeric, deleted boolean, attachment_path text)`**, security invoker (RLS applies; clients may update/delete visible cards anyway, so nothing needs definer rights). Raises `invalid_amount` (null, ≤ 0, more than 2 decimals), `gift_card_not_found` (missing or another household's), `balance_unknown`, `insufficient_balance`. One transaction:
+1. `update gift_cards set current_balance = current_balance - p_amount where id = p_id and current_balance > p_amount returning …` → found: return remaining.
+2. else `delete from gift_cards where id = p_id and current_balance = p_amount returning attachment_path` → found: return deleted.
+3. else read the row to raise the right error.
+Each statement locks the row and, under READ COMMITTED, re-checks its `where` against the latest committed balance, so concurrent spends serialize: no negative balance, exactly one delete, the loser gets `insufficient_balance` or `gift_card_not_found`. The balance never passes through 0, so the `> 0` check holds. Manual balance updates are plain updates under RLS (with `.eq('current_balance', expected)` for undo); setting 0 goes through the delete route instead (D29).
+Money: `numeric(12,2)` end to end; the client never does float arithmetic on balances (parses input to minor units, sums totals in integer minor units, formats with `Intl.NumberFormat`).
 
 ### push_subscriptions
 `id`, `user_id` → auth.users (cascade), `endpoint` text unique not null, `p256dh` not null, `auth` not null, `user_agent` null, `created_at`, `last_error_at` null. One row per device. 404/410 from the push service ⇒ row deleted.

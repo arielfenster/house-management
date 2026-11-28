@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Placeholder (FOUNDATION-010): built in Phase 4 (docs/features/NOTIFICATIONS.md).
+// Placeholder (FOUNDATION-010): built in Phase 5 (docs/features/NOTIFICATIONS.md).
 </script>
 
 <template>

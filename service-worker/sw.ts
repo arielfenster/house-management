@@ -3,7 +3,6 @@
 // Phase 0 scope (docs/02-ARCHITECTURE.md "PWA strategy"): precache the built app shell (hashed JS/CSS,
 // icons, manifest) and nothing else. No navigation fallback: pages are server-rendered and need a session.
 // No runtime caching: `/api/*` and Supabase requests always go to the network.
-// Push and notificationclick handlers are added here in Phase 4.
 import { clientsClaim } from '@vite-pwa/workbox-swkit/core'
 import { cleanupOutdatedCaches, precacheAndRoute } from '@vite-pwa/workbox-swkit/precaching'
 

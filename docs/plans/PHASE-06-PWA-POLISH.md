@@ -1,4 +1,4 @@
-# Phase 5: PWA and Polish
+# Phase 6: PWA and Polish
 
 Status: Not Started
 
@@ -6,7 +6,7 @@ Status: Not Started
 Smooth, installable everyday mobile experience.
 
 ## Dependencies
-Phases 0–4.
+Phases 0–5.
 
 ## Deliverables
 Polished PWA, consistent states, accessibility pass, e2e coverage, optional offline.
@@ -14,10 +14,10 @@ Polished PWA, consistent states, accessibility pass, e2e coverage, optional offl
 ## Implementation
 - [ ] PWA-001: Finalize manifest, icons (maskable), install prompt guidance, theme colours
 - [ ] PWA-002: Safe SW caching (app shell only; never API/Supabase responses); update flow
-- [ ] PWA-003: Loading skeletons, empty states, error states across the four pages
+- [ ] PWA-003: Loading skeletons, empty states, error states across the five pages
 - [ ] PWA-004: Accessibility review (keyboard, focus, labels, contrast) and fixes
 - [ ] PWA-005: Mobile performance review (bundle size, LCP, list rendering)
-- [ ] PWA-006: Critical-path Playwright suite (auth, task complete, shopping add, file upload)
+- [ ] PWA-006: Critical-path Playwright suite (auth, task complete, shopping add, file upload, gift card show + spend)
 - [ ] PWA-007 (optional): Offline shopping reads/writes with queue + conflict policy — only if justified
 - [ ] PWA-008 (optional): Offline task completion — only if justified
 

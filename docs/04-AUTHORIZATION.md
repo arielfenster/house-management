@@ -31,6 +31,8 @@ Private-task **UI** is deferred (D15), but the policies below are implemented an
 | files (+storage) | member | member, `uploaded_by=auth.uid()` | member (description/group) | member |
 | shopping_lists | member | RPC only (`create_household`) | member (name) | none (v1) |
 | shopping_sections, shopping_items | member | member | member | member |
+| gift_cards (Phase 4, shared-only, D30) | member | member, `created_by=auth.uid()` | member (all but `household_id`/`created_by`; `balance_updated_at` trigger-only) | member (also via `spend_gift_card`, security invoker) |
+| gift-card attachments | existing `household-files` storage policies (member of the path's household) | | | |
 | push_subscriptions | own | own | own | own |
 | reminder_log | none | service role | service role | service role |
 
@@ -41,6 +43,13 @@ Private-task **UI** is deferred (D15), but the policies below are implemented an
 ## Storage
 Private bucket `household-files`; object path `{household_id}/{file_id}/{name}`. `storage.objects` policies mirror table rules using `(storage.foldername(name))[1]::uuid` and `is_member`. Bucket enforces `file_size_limit` and `allowed_mime_types`. Access to content only through short-lived signed URLs (created as the user, so policies apply). Upload: client uploads directly to storage (policy-checked), then inserts metadata; a failed metadata insert triggers best-effort object removal. Delete: server route removes the object then the row.
 Implemented in FILES-002 (`supabase/migrations/*_files_storage.sql`): bucket limit 15 MB, MIME allow-list as in features/FILES.md §9; policies on `storage.objects` for select/insert/delete use `private.storage_household_id(name)` (returns the household uuid only for a `{uuid}/{uuid}/{name}` path, else null, so malformed paths are denied rather than raising a cast error). There is **no update policy**: objects are never overwritten or moved (no upsert). FILES-008: `DELETE /api/files/:id` (`server/utils/delete-file.ts`) runs as the user: reads the row (RLS), removes the object, then deletes the row; a storage failure keeps the row (502) so the user can retry; a missing object does not block deleting the row. The client hides the row during an 8 s undo window and sends the request when it ends (or when the app is backgrounded).
+
+## Gift cards (Phase 4)
+- Household-shared only (D30): any member may read and change any card of the household — `private.is_member(household_id)`, as files. `household_id`/`created_by` not updatable.
+- **Attachments** reuse the private `household-files` bucket and its policies (D26): object `{household_id}/{card_id}/{uuid}.{ext}`; signed URLs (5 min) are created only on **Show gift card**. Members can therefore read a card's object directly — the same access they have to the card itself.
+- **Secrets (D27):** code and PIN are encrypted with AES-256-GCM (`node:crypto`, no dependency) by the Nuxt server; key `GIFT_CARD_SECRET_KEY` (32 random bytes, base64) in server `runtimeConfig` only. The card id is the GCM additional data, so ciphertext copied onto another card fails to decrypt. The routes run with the user's JWT: they read/update the row under RLS, so a non-member gets 404 and the server never decrypts for them. Protects against: database dumps and off-site backups (D12), Supabase dashboard/SQL editor browsing, logs, an accidental `select *` reaching the client. Does not protect against: a compromised Vercel deployment/env, or the attachment image (which may show the code or barcode; protected by the private bucket and storage policies only). Losing the key makes stored codes unreadable: keep a copy in a password manager. Rotation: the `v1:` prefix allows a later re-encrypt script.
+- Never stored: merchant account passwords, CVVs (no fields; helper text says so).
+- No service role anywhere in the feature.
 
 ## Server-route guidelines
 - Use `serverSupabaseClient(event)` (user context) by default. `serverSupabaseServiceRole` only in: `/api/cron/reminders` (authenticated by shared secret header compared in constant time) and nowhere else without an entry in 07-DECISIONS.md.
@@ -58,3 +67,4 @@ Users A1, A2 (household A) and B1 (household B):
 8. Storage: A2 can sign a URL for A1's file; B1 cannot; unauthenticated cannot.
 9. `reminder_log` and other users' `push_subscriptions` unreadable by clients.
 10. Completion RPC refuses tasks the caller cannot see.
+11. Gift cards: A2 can read, edit, spend and delete A1's card (table, RPC, secrets route, attachment); B1 and anon get nothing; ciphertext is not plaintext in the table; concurrent spends never overspend or double-delete.
