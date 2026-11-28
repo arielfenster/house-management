@@ -119,9 +119,10 @@ Money: `numeric(12,2)` end to end; the client never does float arithmetic on bal
 
 ### push_subscriptions
 `id`, `user_id` → auth.users (cascade), `endpoint` text unique not null, `p256dh` not null, `auth` not null, `user_agent` null, `created_at`, `last_error_at` null. One row per device. 404/410 from the push service ⇒ row deleted.
+Implemented in NOTIF-001: `user_id` defaults to `auth.uid()`; clients select/delete their own rows; writes go through `save_push_subscription(p_endpoint, p_p256dh, p_auth, p_user_agent)` (security definer): an endpoint already registered by another account is taken over (a device belongs to whoever subscribed it last).
 
 ### reminder_log
-`task_id` (cascade), `user_id` (cascade), `due_date` date, `sent_at`, `status` text (`sent`/`failed`/`expired`), `error` null. **PK `(task_id, user_id, due_date)`** — this *is* duplicate prevention: one reminder per user per task occurrence. If a task's due date changes, a new occurrence key naturally permits a new reminder. Written only by the service role.
+`task_id` (cascade), `user_id` (cascade), `due_date` date, `sent_at`, `status` text (`sent`/`failed`/`expired`), `error` null. **PK `(task_id, user_id, due_date)`** — this *is* duplicate prevention: one reminder per user per task occurrence. If a task's due date changes, a new occurrence key naturally permits a new reminder. Written only by the service role. Implemented in NOTIF-001 with `status` `sending` → `sent` / `failed` / `no_devices` (the row is claimed as `sending` before the push goes out).
 There is **no scheduled-notification table**: upcoming reminders (shown on `/notifications`) are computed from tasks + preferences; the cron job recomputes eligibility each run. Fewer moving parts, edits/recurrence changes handled for free.
 
 ## RLS summary (details in 04-AUTHORIZATION.md)

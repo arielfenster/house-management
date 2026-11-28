@@ -1,6 +1,6 @@
 # Phase 5: Notifications
 
-Status: Not Started
+Status: In Progress (2026-11-28)
 
 ## Goal
 Push reminders before recurring tasks are due, working with the app closed.
@@ -12,7 +12,7 @@ Phase 1 done; PWA/SW foundation from FOUNDATION-011; Q1 settled; Supabase plan s
 Subscription + preference storage, reminder job, push delivery, `/notifications` UI.
 
 ## Implementation
-- [ ] NOTIF-001: Migration — `push_subscriptions`, `reminder_log`, profile prefs columns usage, RLS
+- [x] NOTIF-001: Migration — `push_subscriptions`, `reminder_log`, profile prefs columns usage, RLS (`20261128180000_notifications.sql`; writes through `save_push_subscription`, which takes an endpoint over from another account; reminder_log has no client access; tests `supabase/tests/rls/notifications.test.ts`; prod push at NOTIF-011)
 - [ ] NOTIF-002: Generate VAPID keys; env config; service worker push + notificationclick (opens `/tasks?task=<id>`) in `service-worker/sw.ts` (D20)
 - [ ] NOTIF-003: Subscribe/unsubscribe composable + status detection (denied/unsupported/iOS-not-installed)
 - [ ] NOTIF-004: `/notifications` page: toggle, status, defaults, test push

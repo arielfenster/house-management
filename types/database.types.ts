@@ -139,6 +139,40 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"push_subscriptions": {
+                  Row: {
+                    "auth": string,"created_at": string,"endpoint": string,"id": string,"last_error_at": string | null,"p256dh": string,"user_agent": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"last_error_at"?: string | null,"p256dh": string,"user_agent"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"last_error_at"?: string | null,"p256dh"?: string,"user_agent"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"reminder_log": {
+                  Row: {
+                    "due_date": string,"error": string | null,"sent_at": string,"status": string,"task_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "due_date": string,"error"?: string | null,"sent_at"?: string,"status"?: string,"task_id": string,"user_id": string
+                  }
+                  Update: {
+                    "due_date"?: string,"error"?: string | null,"sent_at"?: string,"status"?: string,"task_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reminder_log_task_id_fkey"
+      columns: ["task_id"]
+isOneToOne: false
+      referencedRelation: "tasks"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"rooms": {
                   Row: {
                     "created_at": string,"household_id": string,"id": string,"name": string
@@ -313,6 +347,9 @@ isOneToOne: false
                            },
 "join_household":
 { Args: { "p_invite_code": string }; Returns: string
+                           },
+"save_push_subscription":
+{ Args: { "p_auth": string,"p_endpoint": string,"p_p256dh": string,"p_user_agent"?: string }; Returns: string
                            },
 "spend_gift_card":
 { Args: { "p_amount": number,"p_id": string }; Returns: {
