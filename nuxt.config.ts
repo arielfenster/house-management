@@ -20,6 +20,10 @@ export default defineNuxtConfig({
   vite: {
     plugins: [tailwindcss()],
   },
+  runtimeConfig: {
+    // Server only (D27): AES-256-GCM key for gift-card codes/PINs, set by NUXT_GIFT_CARD_SECRET_KEY at runtime.
+    giftCardSecretKey: '',
+  },
   supabase: {
     // Typed client everywhere: useSupabaseClient() / serverSupabaseClient(event) get this Database type.
     types: '~~/types/database.types.ts',

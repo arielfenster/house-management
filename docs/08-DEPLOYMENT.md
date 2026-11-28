@@ -11,7 +11,7 @@
 | App | https://house-management-puce.vercel.app (Vercel Hobby, Git integration: every push to `main` deploys; PRs get preview deploys) |
 | Functions region | `fra1`, set in `nuxt.config.ts` (`nitro.vercel.functions.regions`) to sit next to the database |
 | Supabase | project `house-management`, ref `tblaawpxvpttnwhskmbm`, region `eu-central-1` (Frankfurt), Free plan, Postgres 17 |
-| Vercel env vars | `SUPABASE_URL`, `SUPABASE_KEY` (publishable) only. `SUPABASE_SECRET_KEY` is **not** set: no server code uses it yet; add it when the first server route needs it (Phase 5 cron). `GIFT_CARD_SECRET_KEY` is added in GIFT-011 (Phase 4) |
+| Vercel env vars | `SUPABASE_URL`, `SUPABASE_KEY` (publishable) only. `SUPABASE_SECRET_KEY` is **not** set: no server code uses it yet; add it when the first server route needs it (Phase 5 cron). `NUXT_GIFT_CARD_SECRET_KEY` is added in GIFT-011 (Phase 4) |
 
 Project creation choices: Data API on, "Grant API access to new tables automatically" on (same as local/CI; every migration revokes and grants explicitly), "Enable RLS on new tables automatically" on (safety net; migrations enable RLS explicitly).
 
@@ -31,7 +31,7 @@ Checked against Supabase docs on 2026-11-28:
   npx supabase db dump --remote -f prod-schema.sql
   npx supabase db dump --remote --data-only -f prod-data.sql
   ```
-  Storage files (Phase 3; gift-card attachments from Phase 4) are not included in database dumps; back them up separately. Gift-card codes in a dump are ciphertext: restoring them needs `GIFT_CARD_SECRET_KEY`.
+  Storage files (Phase 3; gift-card attachments from Phase 4) are not included in database dumps; back them up separately. Gift-card codes in a dump are ciphertext: restoring them needs `NUXT_GIFT_CARD_SECRET_KEY`.
 - **Extensions:** `pg_cron` and `pg_net` are available on the project (verified with a read-only query; enabled in Phase 5). Realtime is included on the Free plan (quotas apply); used by the shopping list since Phase 2 (`shopping_items`, `shopping_sections` in the `supabase_realtime` publication).
 - No emails are sent (email confirmation disabled), so no SMTP provider is needed; password resets are done manually (see "Auth settings").
 
@@ -57,7 +57,7 @@ then share the new password privately; the user can sign in with it immediately.
 | `SUPABASE_SECRET_KEY` (service role; `@nuxtjs/supabase` v2 name, replaces deprecated `SUPABASE_SERVICE_KEY`) | server only |
 | `VAPID_PUBLIC_KEY` (public), `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | private except public key |
 | `CRON_SECRET` | server only; also stored in Supabase Vault for the pg_net job |
-| `GIFT_CARD_SECRET_KEY` | server only (Phase 4, D27): 32 random bytes, base64 (`openssl rand -base64 32`). Same value in every environment that reads the same database; **back it up in a password manager** — without it stored gift-card codes cannot be decrypted. CI uses a throwaway test key |
+| `NUXT_GIFT_CARD_SECRET_KEY` | server only (Phase 4, D27): 32 random bytes, base64 (`openssl rand -base64 32`). Same value in every environment that reads the same database; **back it up in a password manager** — without it stored gift-card codes cannot be decrypted. CI uses a throwaway test key |
 
 ## Pipeline
 PR → CI (typecheck, lint, DB types check, vitest incl. RLS tests on local Supabase, build, Playwright smoke) → merge to `main` → Vercel production deploy. Migrations: reviewed in PR, applied to prod before/with deploy (backward-compatible changes preferred).

@@ -52,4 +52,10 @@ export const API_ROUTES = {
   completeTask: (taskId: string) => `/api/tasks/${encodeURIComponent(taskId)}/complete`,
   /** DELETE: delete a file (object, then row), see server/api/files/[id].delete.ts. */
   file: (fileId: string) => `/api/files/${encodeURIComponent(fileId)}`,
+  /** GET / PUT: a gift card's decrypted code and PIN, see server/api/gift-cards/[id]/secrets.*.ts (D27). */
+  giftCardSecrets: (cardId: string) => `/api/gift-cards/${encodeURIComponent(cardId)}/secrets`,
+  /** POST: record spending (body `{ amount }`), see server/api/gift-cards/[id]/spend.post.ts. */
+  giftCardSpend: (cardId: string) => `/api/gift-cards/${encodeURIComponent(cardId)}/spend`,
+  /** DELETE: delete a gift card (row, then its attachment), see server/api/gift-cards/[id].delete.ts. */
+  giftCard: (cardId: string) => `/api/gift-cards/${encodeURIComponent(cardId)}`,
 } as const

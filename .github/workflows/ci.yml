@@ -27,6 +27,9 @@ jobs:
   db:
     name: DB types, tests, build, e2e
     runs-on: ubuntu-latest
+    env:
+      # Throwaway gift-card key for CI only (D27); the real one lives in Vercel.
+      NUXT_GIFT_CARD_SECRET_KEY: Y2ktb25seS1naWZ0LWNhcmQta2V5LTMyLWJ5dGVzISE=
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,6 +54,10 @@ jobs:
         run: |
           if grep -rqF "$SUPABASE_SECRET_KEY" .output/public; then
             echo "::error::SUPABASE_SECRET_KEY found in .output/public"
+            exit 1
+          fi
+          if grep -rqF "$NUXT_GIFT_CARD_SECRET_KEY" .output; then
+            echo "::error::NUXT_GIFT_CARD_SECRET_KEY found in the build output"
             exit 1
           fi
 
