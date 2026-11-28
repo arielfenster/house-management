@@ -21,7 +21,7 @@ Phase 0 done; `CreatableSelect`/`ResponsiveSheet` from Phase 1 (or built here if
 - [x] FILES-007: Edit description/group; group rename/delete
 - [x] FILES-008: Delete route (object then row) + failure handling
 - [x] FILES-009: Playwright e2e + manual phone camera test (e2e done; manual camera check on a real phone still pending)
-- [x] FILES-010: Deploy — four migrations applied to prod (FILES-001, FILES-002, D25 group fix); `main` auto-deploys on Vercel; live build verified (`DELETE /api/files/:id` answers 401 signed out; prod bucket private, 15 MB, 12 MIME types, 3 storage policies; RLS on `files`/`file_groups`)
+- [x] FILES-010: Deploy — three migrations applied to prod (FILES-001, FILES-002, D25 group fix); `main` auto-deploys on Vercel; live build verified (`DELETE /api/files/:id` answers 401 signed out; prod bucket private, 15 MB, 12 MIME types, 3 storage policies; RLS on `files`/`file_groups`)
 
 ## Acceptance Criteria
 - [x] Receipt uploadable from a phone
