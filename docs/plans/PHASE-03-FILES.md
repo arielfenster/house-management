@@ -14,7 +14,7 @@ Phase 0 done; `CreatableSelect`/`ResponsiveSheet` from Phase 1 (or built here if
 ## Implementation
 - [x] FILES-001: Migration — `file_groups` (seeded), `files`; backfill groups
 - [x] FILES-002: Private bucket `household-files` with size/MIME limits + storage policies
-- [ ] FILES-003: RLS + storage policy tests (member, other household, anon)
+- [x] FILES-003: RLS + storage policy tests (member, other household, anon)
 - [ ] FILES-004: Upload flow (file picker + camera capture, description, creatable group, progress, orphan cleanup)
 - [ ] FILES-005: List with search (description/filename) and group filter
 - [ ] FILES-006: Preview via signed URL (image/PDF/download fallback)
