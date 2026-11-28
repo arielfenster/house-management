@@ -50,4 +50,6 @@ export function isOnboardingPage(path: string): boolean {
 export const API_ROUTES = {
   /** POST: complete a task (body `{ expectedDueDate }`), see server/api/tasks/[id]/complete.post.ts. */
   completeTask: (taskId: string) => `/api/tasks/${encodeURIComponent(taskId)}/complete`,
+  /** DELETE: delete a file (object, then row), see server/api/files/[id].delete.ts. */
+  file: (fileId: string) => `/api/files/${encodeURIComponent(fileId)}`,
 } as const

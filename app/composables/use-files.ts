@@ -1,6 +1,8 @@
 import { useEventListener } from '@vueuse/core'
+import { toast } from 'vue-sonner'
 import { clampOriginalName, storagePathFor } from '#shared/files'
-import type { FileFormColumns } from '#shared/validation/files'
+import { API_ROUTES } from '#shared/routes'
+import { fileDeleteErrorMessage, type FileFormColumns } from '#shared/validation/files'
 
 /** The private bucket (supabase/migrations/*_files_storage.sql). */
 export const FILES_BUCKET = 'household-files'
@@ -59,6 +61,14 @@ export interface UploadInput {
   onProgress?: (fraction: number) => void
 }
 
+const UNDO_TOAST_MS = 8000
+
+/** Error code from a failed $fetch to our API (statusMessage carries the stable code). */
+function apiErrorCode(error: unknown): string | undefined {
+  const e = error as { data?: { statusMessage?: string }, statusMessage?: string } | null
+  return e?.data?.statusMessage ?? e?.statusMessage
+}
+
 /** Storage REST error body → message for the form. */
 function uploadErrorMessage(status: number, body: string): string {
   if (status === 413 || /maximum allowed size/i.test(body)) {
@@ -76,7 +86,8 @@ function uploadErrorMessage(status: number, body: string): string {
 /**
  * The household's files (newest first), and the upload flow (FILES-004, docs/04 "Storage"): the object is
  * uploaded first (storage policies check the household in its path), then the metadata row is inserted; if the
- * insert fails the object is removed again (best effort) so no orphan is left. Reads and writes run as the user.
+ * insert fails the object is removed again (best effort) so no orphan is left. Deleting goes through
+ * DELETE /api/files/:id (FILES-008). Reads and writes run as the user.
  */
 export function useFiles() {
   const supabase = useSupabaseClient()
@@ -106,11 +117,25 @@ export function useFiles() {
     },
   )
 
+  // Deletes wait for the undo window (see deleteFile); their rows stay hidden meanwhile, even across refreshes.
+  const pendingDeletes = new Map<string, ReturnType<typeof setTimeout>>()
+  const hiddenIds = ref(new Set<string>())
+  const files = computed(() => data.value.filter(f => !hiddenIds.value.has(f.id)))
+
+  function unhide(id: string) {
+    const next = new Set(hiddenIds.value)
+    next.delete(id)
+    hiddenIds.value = next
+  }
+
   if (import.meta.client) {
-    // The other member may have added or changed files.
     useEventListener(document, 'visibilitychange', () => {
       if (document.visibilityState === 'visible') {
+        // The other member may have added or changed files.
         void refresh()
+      } else {
+        // Leaving the app ends the undo window: delete now rather than risk the request never being sent.
+        flushDeletes()
       }
     })
   }
@@ -203,13 +228,61 @@ export function useFiles() {
     return null
   }
 
+  async function deleteNow(file: FileItem) {
+    pendingDeletes.delete(file.id)
+    try {
+      await $fetch(API_ROUTES.file(file.id), { method: 'DELETE' })
+      replace(file.id, null)
+    } catch (err) {
+      const code = apiErrorCode(err)
+      if (code === 'file_not_found') {
+        // Already gone (deleted by the other member): nothing to restore.
+        replace(file.id, null)
+      } else {
+        // Storage or row delete failed: the file stays listed so it can be retried (features/FILES.md §10).
+        toast.error(fileDeleteErrorMessage(code))
+      }
+    }
+    unhide(file.id)
+  }
+
+  function flushDeletes() {
+    for (const [id, timer] of pendingDeletes) {
+      clearTimeout(timer)
+      const file = data.value.find(f => f.id === id)
+      if (file) {
+        void deleteNow(file)
+      }
+    }
+  }
+
+  /**
+   * Delete with undo (FILES-008): the row disappears at once; DELETE /api/files/:id (object, then row) runs when
+   * the undo window ends, so Undo loses nothing.
+   */
+  function deleteFile(file: FileItem) {
+    hiddenIds.value = new Set([...hiddenIds.value, file.id])
+    pendingDeletes.set(file.id, setTimeout(() => void deleteNow(file), UNDO_TOAST_MS))
+    toast(`Deleted “${file.description || file.originalName}”`, {
+      duration: UNDO_TOAST_MS,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          clearTimeout(pendingDeletes.get(file.id))
+          pendingDeletes.delete(file.id)
+          unhide(file.id)
+        },
+      },
+    })
+  }
+
   return {
-    files: data,
+    files,
     pending,
     error,
     refresh,
     upload,
     updateFile,
-    replace,
+    deleteFile,
   }
 }

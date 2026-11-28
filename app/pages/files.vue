@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { FolderOpenIcon, PencilIcon, PlusIcon, SearchIcon, XIcon } from '@lucide/vue'
+import { FolderOpenIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon } from '@lucide/vue'
 import { DEFAULT_GROUP_LABEL, filterFiles, type GroupFilter } from '#shared/files'
 
 // Files (features/FILES.md): "Add file" (header on desktop, floating button on phones) opens the upload sheet
 // (FILES-004); search on description + filename and group chips (FILES-005); newest first; image thumbnails and
-// tap → preview (FILES-006), with Edit (description/group; groups managed in the picker, FILES-007).
+// tap → preview (FILES-006), with Edit (description/group; groups managed in the picker, FILES-007) and Delete
+// with undo (FILES-008).
 // The household's files are all loaded (small list), so searching and filtering happen in the browser, instantly.
-const { files, pending, error, refresh, upload, updateFile } = useFiles()
+const { files, pending, error, refresh, upload, updateFile, deleteFile } = useFiles()
 const { values: groups } = useTaskList('file_groups', { reservedName: DEFAULT_GROUP_LABEL })
 
 const { thumbnailOf } = useFileThumbnails(files)
@@ -27,6 +28,14 @@ function openPreview(id: string) {
 function openEdit() {
   previewOpen.value = false
   editOpen.value = true
+}
+
+function removePreviewed() {
+  const file = previewFile.value
+  if (file) {
+    previewOpen.value = false
+    deleteFile(file)
+  }
 }
 
 // The file was deleted (e.g. by the other member, seen on refresh): close its sheets.
@@ -179,10 +188,16 @@ const loading = computed(() => pending.value && !files.value.length)
 
     <FilePreviewSheet v-model:open="previewOpen" :file="previewFile">
       <template #actions>
-        <Button type="button" variant="ghost" class="w-full" @click="openEdit">
-          <PencilIcon />
-          Edit description or group
-        </Button>
+        <div class="flex gap-2">
+          <Button type="button" variant="ghost" class="flex-1" @click="openEdit">
+            <PencilIcon />
+            Edit
+          </Button>
+          <Button type="button" variant="ghost" class="flex-1 text-destructive hover:text-destructive" @click="removePreviewed">
+            <Trash2Icon />
+            Delete
+          </Button>
+        </div>
       </template>
     </FilePreviewSheet>
 

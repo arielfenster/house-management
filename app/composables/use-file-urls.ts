@@ -31,7 +31,7 @@ export function useFileUrl() {
  * Thumbnails for image rows (features/FILES.md §6): one batch request signs every image not signed yet
  * (or about to expire). Rows without a URL show their type icon. Images are lazy-loaded by the row.
  */
-export function useFileThumbnails(files: Ref<FileItem[]>) {
+export function useFileThumbnails(files: Readonly<Ref<FileItem[]>>) {
   const supabase = useSupabaseClient()
   const urls = ref(new Map<string, { url: string, expiresAt: number }>())
 
