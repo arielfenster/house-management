@@ -130,3 +130,34 @@ export function clampOriginalName(name: string): string {
   const keep = FILE_ORIGINAL_NAME_MAX - (ext ? ext.length + 1 : 0)
   return ext ? `${trimmed.slice(0, keep)}.${ext}` : trimmed.slice(0, FILE_ORIGINAL_NAME_MAX)
 }
+
+/** What the list filter needs from a file. */
+export interface FilterableFile {
+  description: string
+  originalName: string
+  groupId: string | null
+}
+
+/** Group filter: all files, files with no group ("General files"), or one group. */
+export type GroupFilter =
+  | { kind: 'all' }
+  | { kind: 'none' }
+  | { kind: 'group', id: string }
+
+/**
+ * Files matching the search text and group filter (FILES-005). Search is a case-insensitive substring match on
+ * description or filename (Hebrew works as-is); every whitespace-separated word must match.
+ */
+export function filterFiles<T extends FilterableFile>(files: readonly T[], query: string, group: GroupFilter): T[] {
+  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
+  return files.filter((file) => {
+    if (group.kind === 'none' && file.groupId !== null) {
+      return false
+    }
+    if (group.kind === 'group' && file.groupId !== group.id) {
+      return false
+    }
+    const haystack = `${file.description}\n${file.originalName}`.toLocaleLowerCase()
+    return words.every(word => haystack.includes(word))
+  })
+}

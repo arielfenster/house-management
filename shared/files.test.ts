@@ -5,6 +5,7 @@ import {
   FILE_ORIGINAL_NAME_MAX,
   checkFile,
   clampOriginalName,
+  filterFiles,
   formatFileSize,
   resolveMimeType,
   sanitizeFileName,
@@ -97,5 +98,32 @@ describe('clampOriginalName', () => {
     const long = clampOriginalName(`${'א'.repeat(400)}.pdf`)
     expect(long.length).toBe(FILE_ORIGINAL_NAME_MAX)
     expect(long.endsWith('.pdf')).toBe(true)
+  })
+})
+
+describe('filterFiles', () => {
+  const files = [
+    { id: 1, description: 'Boiler manual', originalName: 'ariston.pdf', groupId: 'manuals' },
+    { id: 2, description: 'קבלה מדיח', originalName: 'IMG_0001.jpg', groupId: 'receipts' },
+    { id: 3, description: '', originalName: 'Lease 2026.pdf', groupId: null },
+  ]
+  const ids = (list: { id: number }[]) => list.map(f => f.id)
+
+  it('returns everything for an empty query and the "all" filter', () => {
+    expect(ids(filterFiles(files, '  ', { kind: 'all' }))).toEqual([1, 2, 3])
+  })
+
+  it('searches description and filename, ignoring case, every word must match', () => {
+    expect(ids(filterFiles(files, 'BOILER', { kind: 'all' }))).toEqual([1])
+    expect(ids(filterFiles(files, 'ariston', { kind: 'all' }))).toEqual([1])
+    expect(ids(filterFiles(files, 'מדיח', { kind: 'all' }))).toEqual([2])
+    expect(ids(filterFiles(files, 'lease 2026', { kind: 'all' }))).toEqual([3])
+    expect(ids(filterFiles(files, 'boiler lease', { kind: 'all' }))).toEqual([])
+  })
+
+  it('filters by group, or by no group ("General files")', () => {
+    expect(ids(filterFiles(files, '', { kind: 'group', id: 'receipts' }))).toEqual([2])
+    expect(ids(filterFiles(files, '', { kind: 'none' }))).toEqual([3])
+    expect(ids(filterFiles(files, 'pdf', { kind: 'group', id: 'manuals' }))).toEqual([1])
   })
 })

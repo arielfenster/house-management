@@ -1,11 +1,54 @@
 <script setup lang="ts">
-import { FolderOpenIcon, PlusIcon } from '@lucide/vue'
+import { FolderOpenIcon, PlusIcon, SearchIcon, XIcon } from '@lucide/vue'
+import { DEFAULT_GROUP_LABEL, filterFiles, type GroupFilter } from '#shared/files'
 
 // Files (features/FILES.md): "Add file" (header on desktop, floating button on phones) opens the upload sheet
-// (FILES-004); newest first.
+// (FILES-004); search on description + filename and group chips (FILES-005); newest first.
+// The household's files are all loaded (small list), so searching and filtering happen in the browser, instantly.
 const { files, pending, error, refresh, upload } = useFiles()
+const { values: groups } = useTaskList('file_groups', { reservedName: DEFAULT_GROUP_LABEL })
 
 const uploadOpen = ref(false)
+const query = ref('')
+const groupFilter = ref<GroupFilter>({ kind: 'all' })
+
+const chips = computed<{ key: string, label: string, filter: GroupFilter }[]>(() => [
+  {
+    key: 'all',
+    label: 'All',
+    filter: { kind: 'all' },
+  },
+  {
+    key: 'none',
+    label: DEFAULT_GROUP_LABEL,
+    filter: { kind: 'none' },
+  },
+  ...groups.value.map(g => ({
+    key: g.id,
+    label: g.name,
+    filter: { kind: 'group', id: g.id } as GroupFilter,
+  })),
+])
+
+function chipKey(filter: GroupFilter): string {
+  return filter.kind === 'group' ? filter.id : filter.kind
+}
+
+// A filtered group that was deleted (here or by the other member) falls back to "All".
+watch(groups, (list) => {
+  const current = groupFilter.value
+  if (current.kind === 'group' && !list.some(g => g.id === current.id)) {
+    groupFilter.value = { kind: 'all' }
+  }
+})
+
+const visibleFiles = computed(() => filterFiles(files.value, query.value, groupFilter.value))
+const narrowed = computed(() => query.value.trim() !== '' || groupFilter.value.kind !== 'all')
+
+function clearAll() {
+  query.value = ''
+  groupFilter.value = { kind: 'all' }
+}
 
 const loading = computed(() => pending.value && !files.value.length)
 </script>
@@ -21,6 +64,49 @@ const loading = computed(() => pending.value && !files.value.length)
         </Button>
       </template>
     </PageHeader>
+
+    <div v-if="files.length" class="mb-3 space-y-2">
+      <div class="relative">
+        <SearchIcon class="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input
+          v-model="query"
+          type="search"
+          aria-label="Search files"
+          placeholder="Search files"
+          dir="auto"
+          autocomplete="off"
+          enterkeyhint="search"
+          class="ps-9 pe-9"
+        />
+        <Button
+          v-if="query"
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          class="absolute end-0.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+          aria-label="Clear search"
+          @click="query = ''"
+        >
+          <XIcon />
+        </Button>
+      </div>
+
+      <!-- Group chips: one row, scrolls sideways on phones. -->
+      <div class="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Filter by group">
+        <Button
+          v-for="chip in chips"
+          :key="chip.key"
+          type="button"
+          size="sm"
+          class="shrink-0 rounded-full"
+          :variant="chipKey(groupFilter) === chip.key ? 'default' : 'outline'"
+          :aria-pressed="chipKey(groupFilter) === chip.key"
+          @click="groupFilter = chip.filter"
+        >
+          <span dir="auto">{{ chip.label }}</span>
+        </Button>
+      </div>
+    </div>
 
     <div v-if="loading" class="rounded-lg border border-foreground/20 bg-card shadow-xs" aria-busy="true" aria-label="Loading files">
       <div v-for="i in 5" :key="i" class="flex h-15 items-center gap-3 border-b border-foreground/10 px-4 last:border-b-0">
@@ -44,8 +130,17 @@ const loading = computed(() => pending.value && !files.value.length)
       <FolderOpenIcon />
     </EmptyState>
 
+    <EmptyState v-else-if="!visibleFiles.length" title="No matching files" description="Try other words or another group.">
+      <SearchIcon />
+      <template v-if="narrowed" #action>
+        <Button variant="outline" size="sm" @click="clearAll">
+          Clear search and filter
+        </Button>
+      </template>
+    </EmptyState>
+
     <ul v-else aria-label="Files" class="overflow-hidden rounded-lg border border-foreground/20 bg-card shadow-xs">
-      <FileRow v-for="file in files" :key="file.id" :file="file" />
+      <FileRow v-for="file in visibleFiles" :key="file.id" :file="file" />
     </ul>
 
     <FileUploadSheet v-model:open="uploadOpen" :upload="upload" @groups-changed="refresh()" />
