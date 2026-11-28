@@ -81,5 +81,8 @@ Reordering items and sections (and moving items across sections) uses `sortablej
 ### D24 — Shopping: deleting a section keeps its items (replaces D16)
 The user asked for deleted sections to leave their items uncategorized instead of deleting them. A `before delete` trigger on `shopping_sections` moves the section's items to the end of the top area ("No section"), keeping their order, in the same transaction (so other members get the updates through Realtime); the foreign key now uses `on delete set null (section_id)` as a backstop instead of cascading. The client mirrors this during the undo window (the items show at the end of the top area) and after the delete. 2026-11-28.
 
+### D25 — Files: "General files" is no group, not a group row (FILES-004)
+docs/03 says a file with `group_id` null displays as "General files", and FILES-001 also seeded a "General files" group, so the picker and filter showed it twice. Now null *is* "General files": only Manuals and Receipts are seeded (`private.seed_file_groups`), the seeded rows were deleted (no files existed yet), and the group picker refuses a new group with that name. Deleting a group therefore sends its files to "General files" with no extra logic. Uploads go straight to the Storage REST API with `XMLHttpRequest` (supabase-js uploads with fetch, which reports no progress), with the user's JWT, so the storage policies apply as usual. Object keys use an ASCII-only sanitized name (Storage rejects non-ASCII keys); the real name is kept in `files.original_name`. 2026-11-28.
+
 ## Still open
 - None.

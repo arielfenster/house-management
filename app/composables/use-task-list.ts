@@ -1,8 +1,16 @@
 import * as v from 'valibot'
 import { taskListNameSchema } from '#shared/validation/task'
 
-/** The household's task categories or rooms (D3: per household, seeded with defaults, freely editable). */
-export type TaskListTable = 'task_categories' | 'rooms'
+/**
+ * The household's task categories, rooms or file groups (D3: per household, seeded with defaults, freely
+ * editable). Same table shape, so one composable serves all three.
+ */
+export type TaskListTable = 'task_categories' | 'rooms' | 'file_groups'
+
+export interface TaskListOptions {
+  /** A name that cannot be used because the "none" choice already shows it (file groups: "General files", D25). */
+  reservedName?: string
+}
 
 export interface TaskListValue {
   id: string
@@ -22,7 +30,7 @@ function listErrorMessage(code: string | undefined): string {
  * Load, create, rename and delete categories or rooms (TASKS-008). Any member may manage them (RLS).
  * Deleting one clears it on tasks (`on delete set null`); callers refresh the task list after rename/delete.
  */
-export function useTaskList(table: TaskListTable) {
+export function useTaskList(table: TaskListTable, options: TaskListOptions = {}) {
   const supabase = useSupabaseClient()
   const { membership } = useMembership()
   const householdId = computed(() => membership.value?.householdId ?? null)
@@ -48,17 +56,35 @@ export function useTaskList(table: TaskListTable) {
     },
   )
 
-  function sorted(values: TaskListValue[]): TaskListValue[] {
-    return [...values].sort((a, b) => a.name.localeCompare(b.name))
-  }
-
-  async function create(rawName: string): Promise<TaskListResult> {
+  /** Validated, trimmed name, or the message to show. */
+  function checkName(rawName: string): { ok: true, name: string } | { ok: false, message: string } {
     const name = v.safeParse(taskListNameSchema, rawName)
     if (!name.success) {
       return {
         ok: false,
         message: name.issues[0].message,
       }
+    }
+    if (options.reservedName && name.output.toLocaleLowerCase() === options.reservedName.toLocaleLowerCase()) {
+      return {
+        ok: false,
+        message: `“${options.reservedName}” is already the default.`,
+      }
+    }
+    return {
+      ok: true,
+      name: name.output,
+    }
+  }
+
+  function sorted(values: TaskListValue[]): TaskListValue[] {
+    return [...values].sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  async function create(rawName: string): Promise<TaskListResult> {
+    const name = checkName(rawName)
+    if (!name.ok) {
+      return name
     }
     if (!householdId.value) {
       return {
@@ -68,7 +94,7 @@ export function useTaskList(table: TaskListTable) {
     }
     const { data: row, error } = await supabase
       .from(table)
-      .insert({ household_id: householdId.value, name: name.output })
+      .insert({ household_id: householdId.value, name: name.name })
       .select('id, name')
       .single()
     if (error || !row) {
@@ -85,16 +111,13 @@ export function useTaskList(table: TaskListTable) {
   }
 
   async function rename(id: string, rawName: string): Promise<TaskListResult> {
-    const name = v.safeParse(taskListNameSchema, rawName)
-    if (!name.success) {
-      return {
-        ok: false,
-        message: name.issues[0].message,
-      }
+    const name = checkName(rawName)
+    if (!name.ok) {
+      return name
     }
     const { data: row, error } = await supabase
       .from(table)
-      .update({ name: name.output })
+      .update({ name: name.name })
       .eq('id', id)
       .select('id, name')
       .single()

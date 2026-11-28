@@ -61,11 +61,11 @@ describe('create_household', () => {
 		expect(rooms.data?.map((r) => r.name)).toEqual(['Balcony', 'Bathroom', 'Bedroom', 'Kitchen', 'Living room']);
 	});
 
-	it('seeds default file groups (FILES-001), visible to the creator', async () => {
+	it('seeds default file groups (FILES-001, D25: no "General files" row), visible to the creator', async () => {
 		const u = await createUser('seeded-files');
 		const id = await createHousehold(u);
 		const groups = await u.client.from('file_groups').select('name').eq('household_id', id).order('name');
-		expect(groups.data?.map((g) => g.name)).toEqual(['General files', 'Manuals', 'Receipts']);
+		expect(groups.data?.map((g) => g.name)).toEqual(['Manuals', 'Receipts']);
 	});
 
 	it('refuses a user who is already in a household', async () => {

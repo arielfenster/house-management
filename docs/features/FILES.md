@@ -4,7 +4,7 @@
 A searchable household library of documents and images (manuals, receipts, misc).
 
 ## 2. Scope
-Upload images/PDFs/common docs (Office, txt); mobile camera capture; description; group (Manuals, Receipts, General files + custom); search by description + filename; filter by group; browse; preview; edit description/group; delete.
+Upload images/PDFs/common docs (Office, txt); mobile camera capture; description; group (Manuals, Receipts + custom; no group shows as "General files", D25); search by description + filename; filter by group; browse; preview; edit description/group; delete.
 
 ## 3. Out of scope
 OCR, AI processing, receipt extraction, workflows, financial tracking, private files, folders/nesting, versioning, sharing outside the household.
