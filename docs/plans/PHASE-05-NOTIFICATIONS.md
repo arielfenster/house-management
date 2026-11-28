@@ -17,7 +17,7 @@ Subscription + preference storage, reminder job, push delivery, `/notifications`
 - [ ] NOTIF-003: Subscribe/unsubscribe composable + status detection (denied/unsupported/iOS-not-installed)
 - [ ] NOTIF-004: `/notifications` page: toggle, status, defaults, test push
 - [ ] NOTIF-005: Per-task reminder override field in task form
-- [ ] NOTIF-006: Pure eligibility function (tz/hour/offset/recipients) + unit tests
+- [x] NOTIF-006: Pure eligibility function (tz/hour/offset/recipients) + unit tests (`shared/reminders.ts`: recipients, reminder date/window, messages, upcoming list; window = reminder time … end of the due date in the household timezone; 10 tests)
 - [ ] NOTIF-007: `/api/cron/reminders` (secret auth, claim-then-send, cleanup of 404/410) + tests with mocked web-push
 - [ ] NOTIF-008: pg_cron + pg_net hourly job with Vault-stored secret; log-table cleanup job
 - [ ] NOTIF-009: Upcoming-reminders list (computed)

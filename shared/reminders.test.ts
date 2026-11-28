@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import {
+  dueReminders,
+  formatHour,
+  isReminderDue,
+  localHour,
+  reminderDaysLabel,
+  reminderMessage,
+  reminderRecipients,
+  upcomingReminders,
+  type ReminderMember,
+  type ReminderTask,
+} from './reminders'
+
+const ARIEL: ReminderMember = { userId: 'ariel', reminderDaysBefore: 1, reminderHour: 9, notificationsEnabled: true }
+const NOA: ReminderMember = { userId: 'noa', reminderDaysBefore: 3, reminderHour: 20, notificationsEnabled: true }
+
+function task(fields: Partial<ReminderTask> = {}): ReminderTask {
+  return {
+    id: 't1',
+    title: 'Clean AC filters',
+    kind: 'recurring',
+    dueDate: '2026-12-10',
+    remindDaysBefore: null,
+    visibility: 'shared',
+    createdBy: 'ariel',
+    assignedTo: null,
+    ...fields,
+  }
+}
+
+describe('recipients', () => {
+  it('unassigned shared task: every member with notifications on', () => {
+    expect(reminderRecipients(task(), [ARIEL, NOA]).map(m => m.userId)).toEqual(['ariel', 'noa'])
+    expect(reminderRecipients(task(), [ARIEL, { ...NOA, notificationsEnabled: false }]).map(m => m.userId)).toEqual(['ariel'])
+  })
+
+  it('assigned: only the assignee; private: only the creator', () => {
+    expect(reminderRecipients(task({ assignedTo: 'noa' }), [ARIEL, NOA]).map(m => m.userId)).toEqual(['noa'])
+    expect(reminderRecipients(task({ visibility: 'private', createdBy: 'ariel', assignedTo: 'ariel' }), [ARIEL, NOA]).map(m => m.userId)).toEqual(['ariel'])
+    // A creator who left the household is not a member: nobody.
+    expect(reminderRecipients(task({ visibility: 'private', createdBy: 'gone' }), [ARIEL, NOA])).toEqual([])
+  })
+
+  it('one-time and undated tasks are never reminded', () => {
+    expect(reminderRecipients(task({ kind: 'one_time' }), [ARIEL])).toEqual([])
+    expect(reminderRecipients(task({ dueDate: null }), [ARIEL])).toEqual([])
+  })
+})
+
+describe('isReminderDue', () => {
+  const t = task({ dueDate: '2026-12-10' }) as ReminderTask & { dueDate: string }
+
+  it('due from the reminder hour on the reminder date until the due date', () => {
+    // Ariel: 1 day before at 09:00 → 2026-12-09 09:00.
+    expect(isReminderDue(t, ARIEL, '2026-12-09', 8)).toBe(false)
+    expect(isReminderDue(t, ARIEL, '2026-12-09', 9)).toBe(true)
+    expect(isReminderDue(t, ARIEL, '2026-12-10', 0)).toBe(true)
+    expect(isReminderDue(t, ARIEL, '2026-12-11', 12)).toBe(false)
+    expect(isReminderDue(t, ARIEL, '2026-12-01', 23)).toBe(false)
+  })
+
+  it('the per-task override wins over the member default; 0 = on the due date', () => {
+    expect(isReminderDue({ ...t, remindDaysBefore: 7 }, ARIEL, '2026-12-03', 9)).toBe(true)
+    expect(isReminderDue({ ...t, remindDaysBefore: 0 }, ARIEL, '2026-12-09', 23)).toBe(false)
+    expect(isReminderDue({ ...t, remindDaysBefore: 0 }, ARIEL, '2026-12-10', 9)).toBe(true)
+  })
+
+  it('a late job run still sends (window = reminder time … end of the due date)', () => {
+    expect(isReminderDue(t, NOA, '2026-12-08', 3)).toBe(true)
+  })
+})
+
+describe('dueReminders', () => {
+  it('lists each due (task, user) with days until due', () => {
+    const tasks = [task({ id: 'a', dueDate: '2026-12-10' }), task({ id: 'b', dueDate: '2026-12-20' }), task({ id: 'c', kind: 'one_time' })]
+    expect(dueReminders(tasks, [ARIEL, NOA], '2026-12-09', 21)).toEqual([
+      { taskId: 'a', userId: 'ariel', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1 },
+      { taskId: 'a', userId: 'noa', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1 },
+    ])
+  })
+})
+
+describe('texts and time', () => {
+  it('formats messages, labels and hours', () => {
+    expect(reminderMessage('Water plants', 0)).toEqual({ title: 'Water plants', body: 'Due today' })
+    expect(reminderMessage('Water plants', 1).body).toBe('Due tomorrow')
+    expect(reminderMessage('Water plants', 7).body).toBe('Due in 7 days')
+    expect(reminderDaysLabel(0)).toBe('On the due date')
+    expect(reminderDaysLabel(1)).toBe('1 day before')
+    expect(reminderDaysLabel(14)).toBe('14 days before')
+    expect(formatHour(9)).toBe('09:00')
+  })
+
+  it('reads the hour in the household timezone', () => {
+    const now = new Date('2026-11-28T23:30:00Z')
+    expect(localHour('UTC', now)).toBe(23)
+    expect(localHour('Asia/Jerusalem', now)).toBe(1)
+    expect(localHour('America/New_York', now)).toBe(18)
+  })
+})
+
+describe('upcomingReminders', () => {
+  it('my next reminders, soonest first, past due dates skipped', () => {
+    const tasks = [
+      task({ id: 'later', title: 'Later', dueDate: '2026-12-20' }),
+      task({ id: 'soon', title: 'Soon', dueDate: '2026-12-02', remindDaysBefore: 0 }),
+      task({ id: 'past', title: 'Past', dueDate: '2026-11-27' }),
+      task({ id: 'noa', title: 'Noa only', dueDate: '2026-12-01', assignedTo: 'noa' }),
+      task({ id: 'already', title: 'Reminder passed', dueDate: '2026-11-29' }),
+    ]
+    expect(upcomingReminders(tasks, ARIEL, '2026-11-28').map(r => [r.taskId, r.remindOn])).toEqual([
+      ['already', '2026-11-28'],
+      ['soon', '2026-12-02'],
+      ['later', '2026-12-19'],
+    ])
+  })
+})
