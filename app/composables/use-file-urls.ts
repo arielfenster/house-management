@@ -1,5 +1,5 @@
 import type { FileItem } from '~/composables/use-files'
-import { FILES_BUCKET } from '~/composables/use-files'
+import { FILES_BUCKET } from '~/composables/use-storage-upload'
 
 /** Signed URL lifetimes (docs/04: short-lived, created as the user so storage policies apply). */
 export const PREVIEW_URL_SECONDS = 5 * 60
@@ -11,19 +11,25 @@ const THUMBNAIL_MARGIN_MS = 5 * 60 * 1000
 export function useFileUrl() {
   const supabase = useSupabaseClient()
 
-  /** Signed URL to view a file inline, or to download it under its original name. Null on failure. */
-  async function signFileUrl(file: FileItem, options: { download?: boolean } = {}): Promise<string | null> {
+  /** Signed URL for any object in the bucket (files, gift-card attachments): inline, or as a download named `download`. */
+  async function signPath(path: string, options: { download?: string } = {}): Promise<string | null> {
     const { data, error } = await supabase.storage
       .from(FILES_BUCKET)
-      .createSignedUrl(file.storagePath, PREVIEW_URL_SECONDS, options.download ? { download: file.originalName } : undefined)
+      .createSignedUrl(path, PREVIEW_URL_SECONDS, options.download ? { download: options.download } : undefined)
     if (error || !data) {
       return null
     }
     return data.signedUrl
   }
 
+  /** Signed URL to view a file inline, or to download it under its original name. Null on failure. */
+  async function signFileUrl(file: FileItem, options: { download?: boolean } = {}): Promise<string | null> {
+    return signPath(file.storagePath, { download: options.download ? file.originalName : undefined })
+  }
+
   return {
     signFileUrl,
+    signPath,
   }
 }
 

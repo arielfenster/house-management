@@ -4,8 +4,6 @@ import { clampOriginalName, storagePathFor } from '#shared/files'
 import { API_ROUTES } from '#shared/routes'
 import { fileDeleteErrorMessage, type FileFormColumns } from '#shared/validation/files'
 
-/** The private bucket (supabase/migrations/*_files_storage.sql). */
-export const FILES_BUCKET = 'household-files'
 
 /** A row of the files list. */
 export interface FileItem {
@@ -69,20 +67,6 @@ function apiErrorCode(error: unknown): string | undefined {
   return e?.data?.statusMessage ?? e?.statusMessage
 }
 
-/** Storage REST error body → message for the form. */
-function uploadErrorMessage(status: number, body: string): string {
-  if (status === 413 || /maximum allowed size/i.test(body)) {
-    return 'This file is larger than 15 MB.'
-  }
-  if (status === 415 || /mime type/i.test(body)) {
-    return 'This file type is not supported.'
-  }
-  if (status === 0) {
-    return 'Upload failed. Check your connection and try again.'
-  }
-  return 'Upload failed. Please try again.'
-}
-
 /**
  * The household's files (newest first), and the upload flow (FILES-004, docs/04 "Storage"): the object is
  * uploaded first (storage policies check the household in its path), then the metadata row is inserted; if the
@@ -91,7 +75,7 @@ function uploadErrorMessage(status: number, body: string): string {
  */
 export function useFiles() {
   const supabase = useSupabaseClient()
-  const config = useRuntimeConfig()
+  const { uploadObject, removeObject } = useStorageUpload()
   const { membership } = useMembership()
   const householdId = computed(() => membership.value?.householdId ?? null)
 
@@ -147,34 +131,6 @@ export function useFiles() {
       : rest
   }
 
-  /** POSTs the object to the Storage REST API with XHR: supabase-js uses fetch, which reports no upload progress. */
-  async function sendObject(path: string, input: UploadInput): Promise<string | null> {
-    const { data: auth } = await supabase.auth.getSession()
-    const token = auth.session?.access_token
-    if (!token) {
-      return 'Your session has expired. Please sign in again.'
-    }
-    const { url, key } = config.public.supabase as { url: string, key: string }
-    return new Promise((resolve) => {
-      const xhr = new XMLHttpRequest()
-      xhr.open('POST', `${url}/storage/v1/object/${FILES_BUCKET}/${path}`)
-      xhr.setRequestHeader('Authorization', `Bearer ${token}`)
-      xhr.setRequestHeader('apikey', key)
-      xhr.setRequestHeader('Content-Type', input.mimeType)
-      xhr.setRequestHeader('x-upsert', 'false')
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          input.onProgress?.(event.loaded / event.total)
-        }
-      }
-      xhr.onload = () => {
-        resolve(xhr.status >= 200 && xhr.status < 300 ? null : uploadErrorMessage(xhr.status, xhr.responseText))
-      }
-      xhr.onerror = () => resolve(uploadErrorMessage(0, ''))
-      xhr.send(input.file)
-    })
-  }
-
   /** Uploads a file and saves its metadata. Resolves to an error message, or null on success. */
   async function upload(input: UploadInput): Promise<string | null> {
     if (!householdId.value) {
@@ -183,7 +139,12 @@ export function useFiles() {
     const id = crypto.randomUUID()
     const storagePath = storagePathFor(householdId.value, id, input.file.name)
 
-    const uploadError = await sendObject(storagePath, input)
+    const uploadError = await uploadObject({
+      path: storagePath,
+      file: input.file,
+      mimeType: input.mimeType,
+      onProgress: input.onProgress,
+    })
     if (uploadError) {
       return uploadError
     }
@@ -204,7 +165,7 @@ export function useFiles() {
       .single()
     if (insertError || !row) {
       // No metadata row: remove the object so it does not linger unseen (best effort).
-      await supabase.storage.from(FILES_BUCKET).remove([storagePath])
+      await removeObject(storagePath)
       return 'Could not save the file. Please try again.'
     }
     replace(row.id, toItem(row))

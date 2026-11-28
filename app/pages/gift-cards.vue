@@ -23,7 +23,7 @@ import {
 // Gift cards (features/GIFT-CARDS.md): summary line, search (merchant, custom name, instructions), filter chips
 // (type; status; currency when more than one), sort (expiry / merchant). Filters live in the URL query so they
 // survive reload and back. All cards are loaded; filtering happens in the browser (shared/gift-cards.ts).
-const { data: cards, pending, error, refresh, today } = useGiftCards()
+const { data: cards, pending, error, refresh, today, createCard, updateCard, fetchSecrets } = useGiftCards()
 
 const route = useRoute()
 const router = useRouter()
@@ -73,7 +73,20 @@ function clearAll() {
   }
 }
 
-const createOpen = ref(false)
+// Create / edit sheet (GIFT-007): `formCardId` null = create.
+const formOpen = ref(false)
+const formCardId = ref<string | null>(null)
+const formCard = computed(() => cards.value.find(c => c.id === formCardId.value) ?? null)
+
+function findCard(id: string) {
+  return cards.value.find(c => c.id === id) ?? null
+}
+
+function openCreate() {
+  formCardId.value = null
+  formOpen.value = true
+}
+
 const openCardId = ref<string | null>(null)
 
 function openCard(id: string) {
@@ -88,7 +101,7 @@ const loading = computed(() => pending.value && !cards.value.length)
     <!-- pb-20 (phones): room under the list for the floating "Add card" button. -->
     <PageHeader title="Gift cards">
       <template #actions>
-        <Button size="sm" class="hidden md:inline-flex" @click="createOpen = true">
+        <Button size="sm" class="hidden md:inline-flex" @click="openCreate">
           <PlusIcon />
           Add card
         </Button>
@@ -259,10 +272,19 @@ const loading = computed(() => pending.value && !cards.value.length)
       />
     </ul>
 
+    <GiftCardFormSheet
+      v-model:open="formOpen"
+      :card="formCard"
+      :create="createCard"
+      :update="updateCard"
+      :fetch-secrets="fetchSecrets"
+      :find-card="findCard"
+    />
+
     <!-- Phones: floating "Add card" button, bottom right just above the nav bar. -->
     <Button
       class="fixed end-4 bottom-[calc(4rem+env(safe-area-inset-bottom)+0.75rem)] z-30 h-14 gap-2 rounded-full px-5 text-base shadow-lg md:hidden"
-      @click="createOpen = true"
+      @click="openCreate"
     >
       <PlusIcon class="size-5" />
       Add card
