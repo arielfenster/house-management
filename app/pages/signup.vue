@@ -49,6 +49,7 @@ async function submit() {
         id="display-name"
         v-model="form.displayName"
         label="Your name"
+        required
         autocomplete="name"
         :maxlength="DISPLAY_NAME_MAX_LENGTH"
         autofocus
@@ -58,6 +59,7 @@ async function submit() {
         id="email"
         v-model="form.email"
         label="Email"
+        required
         type="email"
         autocomplete="email"
         inputmode="email"
@@ -67,6 +69,7 @@ async function submit() {
         id="password"
         v-model="form.password"
         label="Password"
+        required
         type="password"
         autocomplete="new-password"
         :placeholder="`At least ${PASSWORD_MIN_LENGTH} characters`"

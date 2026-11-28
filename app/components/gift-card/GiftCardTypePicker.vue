@@ -25,7 +25,7 @@ const ICONS: Record<GiftCardAccessType, Component> = {
 <template>
   <fieldset class="space-y-2">
     <legend class="mb-2 text-sm font-medium">
-      Type
+      Type<RequiredMark />
       <span class="font-normal text-muted-foreground">· how you use the card</span>
     </legend>
     <div class="overflow-hidden rounded-md border border-foreground/15" role="presentation">

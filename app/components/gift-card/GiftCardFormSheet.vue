@@ -242,6 +242,7 @@ async function submit() {
         id="gift-card-merchant"
         v-model="values.merchant"
         label="Merchant"
+        required
         placeholder="e.g. Shufersal"
         :maxlength="GIFT_CARD_MERCHANT_MAX"
         :error="errors.merchant"
@@ -269,7 +270,7 @@ async function submit() {
       <FormField
         id="gift-card-name"
         v-model="values.name"
-        label="Name (optional)"
+        label="Name"
         placeholder="e.g. Birthday voucher"
         :maxlength="GIFT_CARD_NAME_MAX"
         :error="errors.name"
@@ -285,13 +286,13 @@ async function submit() {
           dir="ltr"
           :error="errors.balance"
         />
-        <FormSelect id="gift-card-currency" v-model="values.currency" label="Currency" :options="currencyOptions" />
+        <FormSelect id="gift-card-currency" v-model="values.currency" label="Currency" required :options="currencyOptions" />
       </div>
 
       <FormField
         id="gift-card-expires"
         v-model="values.expiresOn"
-        label="Expires (optional)"
+        label="Expires"
         type="date"
         dir="ltr"
         :error="errors.expiresOn"
@@ -312,7 +313,7 @@ async function submit() {
             v-if="fields.code"
             id="gift-card-code"
             v-model="secrets.code"
-            :label="`${fields.codeLabel} (optional)`"
+            :label="fields.codeLabel"
             :maxlength="GIFT_CARD_CODE_MAX"
             autocomplete="off"
             spellcheck="false"
@@ -323,7 +324,7 @@ async function submit() {
             v-if="fields.pin"
             id="gift-card-pin"
             v-model="secrets.pin"
-            label="PIN (optional)"
+            label="PIN"
             :maxlength="GIFT_CARD_PIN_MAX"
             autocomplete="off"
             spellcheck="false"
@@ -335,7 +336,7 @@ async function submit() {
       <FormField
         id="gift-card-url"
         v-model="values.websiteUrl"
-        label="Website or app link (optional)"
+        label="Website or app link"
         type="url"
         inputmode="url"
         :placeholder="URL_PLACEHOLDER"
@@ -346,7 +347,7 @@ async function submit() {
       <FormTextarea
         id="gift-card-instructions"
         v-model="values.instructions"
-        label="Instructions (optional)"
+        label="Instructions"
         placeholder="Where and how to use it"
         :maxlength="GIFT_CARD_INSTRUCTIONS_MAX"
         :rows="2"
@@ -355,7 +356,7 @@ async function submit() {
 
       <div v-if="!fields.attachmentFirst" class="space-y-2">
         <p class="text-sm font-medium">
-          Image or PDF (optional)
+          Image or PDF
         </p>
         <GiftCardAttachmentField
           :picked="pickedFile"

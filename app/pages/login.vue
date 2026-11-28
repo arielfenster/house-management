@@ -49,6 +49,7 @@ async function submit() {
         id="email"
         v-model="form.email"
         label="Email"
+        required
         type="email"
         autocomplete="email"
         inputmode="email"
@@ -59,6 +60,7 @@ async function submit() {
         id="password"
         v-model="form.password"
         label="Password"
+        required
         type="password"
         autocomplete="current-password"
         :error="errors.password"

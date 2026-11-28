@@ -86,7 +86,7 @@ async function onSubmit() {
     <form v-if="props.card" class="space-y-4 pb-1" novalidate @submit.prevent="onSubmit">
       <div class="space-y-2">
         <label for="gift-card-amount" class="block text-sm font-medium">
-          {{ props.mode === 'spend' ? `Amount spent (${props.card.currency})` : `Current balance (${props.card.currency})` }}
+          {{ props.mode === 'spend' ? `Amount spent (${props.card.currency})` : `Current balance (${props.card.currency})` }}<RequiredMark v-if="props.mode === 'spend'" />
         </label>
         <Input
           id="gift-card-amount"
@@ -95,6 +95,7 @@ async function onSubmit() {
           autocomplete="off"
           dir="ltr"
           :placeholder="props.mode === 'spend' ? '0.00' : 'Unknown'"
+          :aria-required="props.mode === 'spend' ? true : undefined"
           :aria-invalid="error ? true : undefined"
           autofocus
         />

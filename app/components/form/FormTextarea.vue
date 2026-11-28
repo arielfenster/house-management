@@ -7,6 +7,8 @@ const props = defineProps<{
   placeholder?: string
   maxlength?: number
   rows?: number
+  /** Shows the red asterisk and sets aria-required. */
+  required?: boolean
 }>()
 
 const model = defineModel<string>({ required: true })
@@ -14,12 +16,13 @@ const model = defineModel<string>({ required: true })
 
 <template>
   <div class="space-y-2">
-    <label :for="props.id" class="block text-sm font-medium">{{ props.label }}</label>
+    <label :for="props.id" class="block text-sm font-medium">{{ props.label }}<RequiredMark v-if="props.required" /></label>
     <textarea
       :id="props.id"
       v-model="model"
       dir="auto"
       :rows="props.rows ?? 3"
+      :aria-required="props.required ? true : undefined"
       :placeholder="props.placeholder"
       :maxlength="props.maxlength"
       :aria-invalid="props.error ? true : undefined"

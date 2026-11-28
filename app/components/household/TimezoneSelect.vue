@@ -4,6 +4,8 @@ const props = defineProps<{
   id: string
   label: string
   error?: string
+  /** Shows the red asterisk and sets aria-required. */
+  required?: boolean
 }>()
 
 const model = defineModel<string>({ required: true })
@@ -23,10 +25,11 @@ const zones = computed(() => {
 
 <template>
   <div class="space-y-2">
-    <label :for="props.id" class="block text-sm font-medium">{{ props.label }}</label>
+    <label :for="props.id" class="block text-sm font-medium">{{ props.label }}<RequiredMark v-if="props.required" /></label>
     <select
       :id="props.id"
       v-model="model"
+      :aria-required="props.required ? true : undefined"
       :aria-invalid="props.error ? true : undefined"
       :aria-describedby="props.error ? `${props.id}-error` : undefined"
       class="border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive h-9 w-full rounded-md border bg-transparent px-3 text-base shadow-xs outline-none focus-visible:ring-3 md:text-sm"

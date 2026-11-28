@@ -135,6 +135,7 @@ async function submitJoin() {
 					id="household-name"
 					v-model="createForm.name"
 					label="Household name"
+					required
 					placeholder="e.g. Our home"
 					:maxlength="HOUSEHOLD_NAME_MAX_LENGTH"
 					autofocus
@@ -144,6 +145,7 @@ async function submitJoin() {
 					id="household-timezone"
 					v-model="createForm.timezone"
 					label="Timezone"
+					required
 					:error="errors.timezone"
 				/>
 				<p v-if="formError" role="alert" class="text-sm text-destructive">
@@ -159,6 +161,7 @@ async function submitJoin() {
 					id="invite-code"
 					v-model="joinForm.inviteCode"
 					label="Invite code or link"
+					required
 					placeholder="Paste the code or link you were sent"
 					dir="ltr"
 					autocomplete="off"

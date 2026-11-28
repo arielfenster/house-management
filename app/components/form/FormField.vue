@@ -19,6 +19,8 @@ const props = defineProps<{
    * pass `ltr` for values that are always Latin (codes, links).
    */
   dir?: 'auto' | 'ltr' | 'rtl'
+  /** Shows the red asterisk and sets aria-required (validation stays in the form's schema). */
+  required?: boolean
 }>()
 
 const model = defineModel<string>({ required: true })
@@ -36,6 +38,7 @@ const inputAttrs = computed<InputHTMLAttributes>(() => ({
   'spellcheck': props.spellcheck,
   'autocapitalize': props.autocapitalize,
   'dir': props.dir ?? 'auto',
+  'aria-required': props.required ? true : undefined,
   'aria-invalid': props.error ? true : undefined,
   'aria-describedby': props.error ? `${props.id}-error` : undefined,
 }))
@@ -52,7 +55,7 @@ onMounted(() => {
 
 <template>
   <div ref="root" class="space-y-2">
-    <label :for="props.id" class="block text-sm font-medium">{{ props.label }}</label>
+    <label :for="props.id" class="block text-sm font-medium">{{ props.label }}<RequiredMark v-if="props.required" /></label>
     <Input
       v-bind="inputAttrs"
       :model-value="model"

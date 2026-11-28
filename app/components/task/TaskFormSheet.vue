@@ -77,7 +77,7 @@ const recurring = computed(() => form.kind === 'recurring')
 // "First due" while setting one up, "Next due" once it already repeats.
 const dueLabelText = computed(() => {
   if (!recurring.value) {
-    return 'Due date (optional)'
+    return 'Due date'
   }
   return props.task?.kind === 'recurring' ? 'Next due' : 'First due'
 })
@@ -173,6 +173,7 @@ function remove() {
         id="task-title"
         v-model="form.title"
         label="Title"
+        required
         placeholder="e.g. Clean AC filters"
         :maxlength="TASK_TITLE_MAX_LENGTH"
         :autofocus="!isEdit"
@@ -190,7 +191,7 @@ function remove() {
 
       <fieldset v-if="recurring" class="space-y-2">
         <legend class="mb-2 text-sm font-medium">
-          Repeat every
+          Repeat every<RequiredMark />
         </legend>
         <div class="flex gap-2">
           <label for="task-interval" class="sr-only">Interval</label>
@@ -219,6 +220,7 @@ function remove() {
           id="task-due"
           v-model="form.dueDate"
           :label="dueLabelText"
+          :required="recurring"
           type="date"
           dir="ltr"
           :error="errors.dueDate"
@@ -272,7 +274,7 @@ function remove() {
       <FormTextarea
         id="task-description"
         v-model="form.description"
-        label="Notes (optional)"
+        label="Notes"
         :maxlength="TASK_DESCRIPTION_MAX_LENGTH"
         :rows="2"
         :error="errors.description"

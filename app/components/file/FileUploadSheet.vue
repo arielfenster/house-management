@@ -103,6 +103,10 @@ async function submit() {
       <!-- capture: opens the rear camera on phones; desktop browsers fall back to a file picker. -->
       <input ref="cameraInput" type="file" class="hidden" accept="image/*" capture="environment" @change="onPicked">
 
+      <!-- -mb-2: 8 px label gap (docs/05) inside the form's space-y-4. -->
+      <p class="-mb-2 text-sm font-medium">
+        File<RequiredMark />
+      </p>
       <div v-if="file" class="flex items-center gap-3 rounded-md border border-foreground/15 p-3">
         <FileIcon class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div class="min-w-0 flex-1">

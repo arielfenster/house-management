@@ -21,6 +21,7 @@ Redemption codes, PINs and gift-card attachments (barcode images) are never show
 
 ## Interaction patterns
 - **Forms:** Drawer (bottom sheet) on mobile, Dialog on desktop — one shared `ResponsiveSheet` component. Autofocus first field; Enter submits.
+- **Required fields:** a small red asterisk after the label (`required` prop on `FormField`/`FormSelect`/`FormTextarea`/`TimezoneSelect`, or `<RequiredMark />` (`app/components/RequiredMark.vue`) in a custom label/legend), plus `aria-required` on the control. Optional fields have no marker and never say "(optional)". A field that is required only sometimes (a repeating task's due date) shows the asterisk only then.
 - **Creatable select** (`CreatableSelect` component): searchable list + "Add new…" row; creating shows a tiny inline input/dialog without leaving the form and **auto-selects the new value**. Used for category, room, file group. Optional fields allow "None". Implemented in TASKS-008 as an inline panel below the field (works inside bottom sheets); values are renamed/deleted from a pencil button per row; Esc closes only the panel.
 - **Inline editing:** shopping items, task title where practical.
 - **Feedback:** toast for success/error with undo for destructive actions (prefer undo over confirmation dialogs). Skeletons for loading, short helpful empty states.
