@@ -55,8 +55,8 @@ then share the new password privately; the user can sign in with it immediately.
 |---|---|
 | `SUPABASE_URL`, `SUPABASE_KEY` (publishable/anon) | public/runtime |
 | `SUPABASE_SECRET_KEY` (service role; `@nuxtjs/supabase` v2 name, replaces deprecated `SUPABASE_SERVICE_KEY`) | server only |
-| `VAPID_PUBLIC_KEY` (public), `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | private except public key |
-| `CRON_SECRET` | server only; also stored in Supabase Vault for the pg_net job |
+| `NUXT_PUBLIC_VAPID_PUBLIC_KEY` (public), `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT` | web push (Phase 5). Generate the pair with `npx web-push generate-vapid-keys`; subject = the app URL. Private key server only. Changing the pair invalidates every device subscription (users turn notifications on again) |
+| `NUXT_CRON_SECRET` | server only (Phase 5); the same value is stored in Supabase Vault as `cron_secret` for the pg_net job |
 | `NUXT_GIFT_CARD_SECRET_KEY` | server only (Phase 4, D27): 32 random bytes, base64 (`openssl rand -base64 32`). Same value in every environment that reads the same database; **back it up in a password manager** — without it stored gift-card codes cannot be decrypted. CI uses a throwaway test key |
 
 ## Pipeline
@@ -64,3 +64,15 @@ PR → CI (typecheck, lint, DB types check, vitest incl. RLS tests on local Supa
 
 ## Checklist (Phase 0) — done 2026-11-28
 Create Supabase prod project; push migrations; apply the Auth settings above; create Vercel project; set env vars; deploy; confirm HTTPS (required for PWA/push). Verified: HTTPS with HSTS, `/` → `/login`, manifest and service worker served, functions run in `fra1`, live client bundle contains only the publishable key and project URL (no secret key), real signup auto-confirmed and household created, RLS enabled on every `public` table, production schema matches `types/database.types.ts`.
+
+## Reminder job (Phase 5, NOTIF-008)
+`supabase/migrations/*_reminders_cron.sql` enables `pg_cron` + `pg_net` and schedules `reminders-hourly` (`0 * * * *`, calls `private.run_reminders()`) and `reminders-cleanup-daily` (03:30 UTC: `reminder_log` older than 180 days, cron history older than 14 days). `run_reminders()` reads two **Vault** secrets and does nothing until both exist, so the migration is safe to apply first.
+
+Once per environment, in the dashboard **SQL Editor** (not saved anywhere else; replace the placeholders):
+```sql
+select vault.create_secret('https://house-management-puce.vercel.app/api/cron/reminders', 'reminders_url');
+select vault.create_secret('<same value as NUXT_CRON_SECRET>', 'cron_secret');
+```
+To rotate: set the new `NUXT_CRON_SECRET` in Vercel, redeploy, then `select vault.update_secret((select id from vault.secrets where name = 'cron_secret'), '<new value>');`.
+Check runs: `select status_code, content, created from net._http_response order by created desc limit 5;` (pg_net keeps responses ~6 hours) and `select * from cron.job_run_details order by start_time desc limit 5;`. A manual run: `select private.run_reminders();`.
+Locally the job targets `http://host.docker.internal:3000/api/cron/reminders`; the Nuxt dev server listens on localhost only, so local runs fail to connect unless the server listens on all interfaces (verified the chain with a throwaway receiver instead; the route itself is tested directly).

@@ -19,7 +19,7 @@ Subscription + preference storage, reminder job, push delivery, `/notifications`
 - [x] NOTIF-005: Per-task reminder override field in task form ("Remind me" for repeating tasks: Default (…) / on the due date / N days before; cleared for one-time tasks)
 - [x] NOTIF-006: Pure eligibility function (tz/hour/offset/recipients) + unit tests (`shared/reminders.ts`: recipients, reminder date/window, messages, upcoming list; window = reminder time … end of the due date in the household timezone; 10 tests)
 - [x] NOTIF-007: `/api/cron/reminders` (secret auth, claim-then-send, cleanup of 404/410) + tests with mocked web-push (`server/utils/reminders.ts`; `x-cron-secret` compared in constant time; claim = insert ignoring duplicates; tests incl. two overlapping runs in `supabase/tests/notifications/reminders.test.ts`; route checked over HTTP)
-- [ ] NOTIF-008: pg_cron + pg_net hourly job with Vault-stored secret; log-table cleanup job
+- [x] NOTIF-008: pg_cron + pg_net hourly job with Vault-stored secret; log-table cleanup job (`20261129090000_reminders_cron.sql`; URL and secret from Vault `reminders_url`/`cron_secret`, no-op until set; verified locally: job POSTs with the secret header and gets 200; setup steps in 08 "Reminder job")
 - [x] NOTIF-009: Upcoming-reminders list (computed) (on /notifications: the user's next 10 reminders from open repeating tasks, tap opens the task)
 - [ ] NOTIF-010: Real-device verification (Android + installed iOS PWA) with app closed
 - [ ] NOTIF-011: Deploy
