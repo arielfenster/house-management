@@ -56,6 +56,6 @@ export const API_ROUTES = {
   giftCardSecrets: (cardId: string) => `/api/gift-cards/${encodeURIComponent(cardId)}/secrets`,
   /** POST: record spending (body `{ amount }`), see server/api/gift-cards/[id]/spend.post.ts. */
   giftCardSpend: (cardId: string) => `/api/gift-cards/${encodeURIComponent(cardId)}/spend`,
-  /** DELETE: delete a gift card (row, then its attachment), see server/api/gift-cards/[id].delete.ts. */
+  /** DELETE: delete a gift card (row, then its attachment), see server/api/gift-cards/[id]/index.delete.ts. */
   giftCard: (cardId: string) => `/api/gift-cards/${encodeURIComponent(cardId)}`,
 } as const
