@@ -5,7 +5,53 @@ export type Database = {
   
   "public": {
           Tables: {
-            "household_members": {
+            "file_groups": {
+                  Row: {
+                    "created_at": string,"household_id": string,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"household_id": string,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "created_at"?: string,"household_id"?: string,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "file_groups_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"files": {
+                  Row: {
+                    "created_at": string,"description": string,"group_id": string | null,"household_id": string,"id": string,"mime_type": string,"original_name": string,"size_bytes": number,"storage_path": string,"uploaded_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description"?: string,"group_id"?: string | null,"household_id": string,"id"?: string,"mime_type": string,"original_name": string,"size_bytes": number,"storage_path": string,"uploaded_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string,"group_id"?: string | null,"household_id"?: string,"id"?: string,"mime_type"?: string,"original_name"?: string,"size_bytes"?: number,"storage_path"?: string,"uploaded_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "files_group_id_household_id_fkey"
+      columns: ["group_id","household_id"]
+isOneToOne: false
+      referencedRelation: "file_groups"
+      referencedColumns: ["id","household_id"]
+    },{
+      foreignKeyName: "files_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"household_members": {
                   Row: {
                     "household_id": string,"joined_at": string,"user_id": string
                   }

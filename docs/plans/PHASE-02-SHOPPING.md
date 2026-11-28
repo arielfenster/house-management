@@ -1,6 +1,6 @@
 # Phase 2: Shopping
 
-Status: Implemented and deployed (2026-11-28); real-phone store test pending
+Status: Complete (2026-11-28)
 
 ## Goal
 A fast shared shopping list useful in the supermarket.
@@ -34,7 +34,7 @@ Shopping tables + RLS, realtime sync, `/shopping` UI.
 ## Verification
 Unit/RLS/e2e; typecheck/lint/build; real-phone test in a store-like scenario.
 
-Status: unit, RLS and e2e (phone + desktop projects, incl. two-member realtime) pass; typecheck/lint/build pass. Remaining: the real-phone test in a store-like scenario (touch drag in Arrange mode, keyboard behaviour of the add bar).
+Status: unit, RLS and e2e (phone + desktop projects, incl. two-member realtime) pass; typecheck/lint/build pass; real-phone store test done.
 
 ## Definition of Done
 Tasks verified and checked; docs updated; deployed.
