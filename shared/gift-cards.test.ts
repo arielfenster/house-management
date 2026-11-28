@@ -2,6 +2,8 @@ import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_GIFT_CARD_FILTERS,
+  activeFacetCount,
+  countByStatusTab,
   attachmentPathFor,
   checkAttachment,
   currenciesInUse,
@@ -136,14 +138,22 @@ describe('filter and sort', () => {
     expect(search('ikea birthday')).toEqual([])
   })
 
-  it('combines type, statuses (any) and currency with the search', () => {
+  it('combines type, currency and the status tab with the search', () => {
     const run = (filters: Partial<typeof EMPTY_GIFT_CARD_FILTERS>) =>
       filterGiftCards(cards, { ...EMPTY_GIFT_CARD_FILTERS, ...filters }, TODAY).map(c => c.merchant)
     expect(run({ type: 'barcode' })).toEqual(['IKEA'])
-    expect(run({ statuses: ['expiring'] })).toEqual(['IKEA'])
-    expect(run({ statuses: ['expired', 'unknown'] })).toEqual(['שופרסל', 'Max'])
+    expect(run({ status: 'expiring' })).toEqual(['IKEA'])
+    expect(run({ status: 'expired' })).toEqual(['Max'])
+    expect(run({ balance: 'unknown' })).toEqual(['שופרסל'])
+    expect(run({ balance: 'known' })).toEqual(['IKEA', 'Amazon', 'Max'])
     expect(run({ currency: 'USD' })).toEqual(['Amazon'])
-    expect(run({ type: 'code', statuses: ['expiring'] })).toEqual([])
+    expect(run({ type: 'code', status: 'expiring' })).toEqual([])
+  })
+
+  it('counts cards per status tab with search and facets applied', () => {
+    expect(countByStatusTab(cards, EMPTY_GIFT_CARD_FILTERS, TODAY)).toEqual({ all: 4, expiring: 1, expired: 1 })
+    expect(countByStatusTab(cards, { ...EMPTY_GIFT_CARD_FILTERS, currency: 'ILS', status: 'expired' }, TODAY)).toEqual({ all: 3, expiring: 1, expired: 1 })
+    expect(countByStatusTab(cards, { ...EMPTY_GIFT_CARD_FILTERS, query: 'ikea' }, TODAY)).toEqual({ all: 1, expiring: 1, expired: 0 })
   })
 
   it('sorts by expiry (no expiry last, then merchant) or by merchant', () => {
@@ -154,24 +164,26 @@ describe('filter and sort', () => {
   it('knows when filters are active', () => {
     expect(hasActiveFilters(EMPTY_GIFT_CARD_FILTERS)).toBe(false)
     expect(hasActiveFilters({ ...EMPTY_GIFT_CARD_FILTERS, query: '  ' })).toBe(false)
-    expect(hasActiveFilters({ ...EMPTY_GIFT_CARD_FILTERS, statuses: ['unknown'] })).toBe(true)
+    expect(hasActiveFilters({ ...EMPTY_GIFT_CARD_FILTERS, status: 'expired' })).toBe(true)
+    expect(activeFacetCount({ ...EMPTY_GIFT_CARD_FILTERS, status: 'expired', query: 'x' })).toBe(0)
+    expect(activeFacetCount({ ...EMPTY_GIFT_CARD_FILTERS, type: 'code', currency: 'USD', balance: 'unknown' })).toBe(3)
   })
 })
 
 describe('list state ↔ URL query', () => {
   it('round-trips and omits defaults', () => {
-    const state = listStateFromQuery({ q: 'ikea', type: 'barcode', status: 'unknown,expiring', currency: 'usd', sort: 'merchant' })
+    const state = listStateFromQuery({ q: 'ikea', type: 'barcode', status: 'expiring', currency: 'usd', balance: 'known', sort: 'merchant' })
     expect(state).toEqual({
-      filters: { query: 'ikea', type: 'barcode', statuses: ['expiring', 'unknown'], currency: 'USD' },
+      filters: { query: 'ikea', type: 'barcode', currency: 'USD', balance: 'known', status: 'expiring' },
       sort: 'merchant',
     })
-    expect(listStateToQuery(state)).toEqual({ q: 'ikea', type: 'barcode', status: 'expiring,unknown', currency: 'USD', sort: 'merchant' })
+    expect(listStateToQuery(state)).toEqual({ q: 'ikea', type: 'barcode', currency: 'USD', balance: 'known', status: 'expiring', sort: 'merchant' })
     expect(listStateToQuery(listStateFromQuery({}))).toEqual({})
   })
 
   it('ignores unknown values', () => {
-    expect(listStateFromQuery({ type: 'coupon', status: 'gone,unknown', currency: 'dollars', sort: 'x', q: ['a', 'b'] })).toEqual({
-      filters: { query: 'a', type: null, statuses: ['unknown'], currency: null },
+    expect(listStateFromQuery({ type: 'coupon', status: 'unknown', currency: 'dollars', balance: 'zero', sort: 'x', q: ['a', 'b'] })).toEqual({
+      filters: { query: 'a', type: null, currency: null, balance: null, status: 'all' },
       sort: 'expiry',
     })
   })

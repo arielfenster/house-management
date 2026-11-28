@@ -296,45 +296,75 @@ export function currenciesInUse(cards: readonly ListableGiftCard[]): string[] {
     .sort((a, b) => currencyOrder(a) - currencyOrder(b) || a.localeCompare(b))
 }
 
-export const GIFT_CARD_STATUS_FILTERS = ['expiring', 'expired', 'unknown'] as const
-export type GiftCardStatusFilter = (typeof GIFT_CARD_STATUS_FILTERS)[number]
+/** Status tabs above the list (one at a time, like the task list's status tabs). */
+export const GIFT_CARD_STATUS_TABS = ['all', 'expiring', 'expired'] as const
+export type GiftCardStatusTab = (typeof GIFT_CARD_STATUS_TABS)[number]
 
-export const STATUS_FILTER_LABELS: Record<GiftCardStatusFilter, string> = {
+export const STATUS_TAB_LABELS: Record<GiftCardStatusTab, string> = {
+  all: 'All',
   expiring: 'Expiring soon',
   expired: 'Expired',
+}
+
+/** Long form for screen readers and the summary link. */
+export const STATUS_TAB_DESCRIPTIONS: Record<GiftCardStatusTab, string> = {
+  all: 'All cards',
+  expiring: `Expiring within ${EXPIRING_SOON_DAYS} days`,
+  expired: 'Expired',
+}
+
+/** Balance facet in the Filters sheet. */
+export const GIFT_CARD_BALANCE_FILTERS = ['known', 'unknown'] as const
+export type GiftCardBalanceFilter = (typeof GIFT_CARD_BALANCE_FILTERS)[number]
+
+export const BALANCE_FILTER_LABELS: Record<GiftCardBalanceFilter, string> = {
+  known: 'Known balance',
   unknown: 'Unknown balance',
 }
 
 export const GIFT_CARD_SORTS = ['expiry', 'merchant'] as const
 export type GiftCardSort = (typeof GIFT_CARD_SORTS)[number]
 
+export const SORT_LABELS: Record<GiftCardSort, string> = {
+  expiry: 'Expiry date',
+  merchant: 'Merchant A–Z',
+}
+
 export interface GiftCardFilters {
+  /** Free text over merchant, custom name and instructions. */
   query: string
   type: GiftCardAccessType | null
-  /** Toggles; a card matches when it matches any selected status. */
-  statuses: GiftCardStatusFilter[]
   currency: string | null
+  balance: GiftCardBalanceFilter | null
+  status: GiftCardStatusTab
 }
 
 export const EMPTY_GIFT_CARD_FILTERS: GiftCardFilters = {
   query: '',
   type: null,
-  statuses: [],
   currency: null,
+  balance: null,
+  status: 'all',
 }
 
+/** Facets set in the Filters sheet (type, currency, balance): the Filters button badge. Search and the tab are separate. */
+export function activeFacetCount(filters: GiftCardFilters): number {
+  return [filters.type, filters.currency, filters.balance].filter(value => value !== null).length
+}
+
+/** Anything narrowing the list: search, facets or a status tab other than All. */
 export function hasActiveFilters(filters: GiftCardFilters): boolean {
-  return filters.query.trim() !== '' || filters.type !== null || filters.statuses.length > 0 || filters.currency !== null
+  return filters.query.trim() !== '' || activeFacetCount(filters) > 0 || filters.status !== 'all'
 }
 
-function matchesStatus(card: ListableGiftCard, status: GiftCardStatusFilter, today: string): boolean {
+export function matchesStatusTab(card: ListableGiftCard, status: GiftCardStatusTab, today: string): boolean {
   switch (status) {
+    case 'all':
+      return true
     case 'expiring':
       return isExpiringSoon(card.expiresOn, today)
     case 'expired':
       return isExpired(card.expiresOn, today)
-    case 'unknown':
-      return card.currentBalance === null
   }
 }
 
@@ -348,12 +378,37 @@ export function matchesGiftCardQuery(card: ListableGiftCard, query: string): boo
   return words.every(word => haystack.includes(word))
 }
 
-/** Search and filters combine (AND); statuses among themselves are OR. */
-export function filterGiftCards<T extends ListableGiftCard>(cards: readonly T[], filters: GiftCardFilters, today: string): T[] {
-  return cards.filter(card => (filters.type === null || card.accessType === filters.type)
+/** Search and type/currency facets, without the status tab (used for the tab counts). */
+function matchesSearchAndFacets(card: ListableGiftCard, filters: GiftCardFilters): boolean {
+  return (filters.type === null || card.accessType === filters.type)
     && (filters.currency === null || card.currency === filters.currency)
-    && (filters.statuses.length === 0 || filters.statuses.some(status => matchesStatus(card, status, today)))
-    && matchesGiftCardQuery(card, filters.query))
+    && (filters.balance === null || (filters.balance === 'unknown') === (card.currentBalance === null))
+    && matchesGiftCardQuery(card, filters.query)
+}
+
+/** Search, facets and the status tab combine (AND). */
+export function filterGiftCards<T extends ListableGiftCard>(cards: readonly T[], filters: GiftCardFilters, today: string): T[] {
+  return cards.filter(card => matchesSearchAndFacets(card, filters) && matchesStatusTab(card, filters.status, today))
+}
+
+/** Cards per status tab, with search and facets applied (the numbers on the tabs). */
+export function countByStatusTab(cards: readonly ListableGiftCard[], filters: GiftCardFilters, today: string): Record<GiftCardStatusTab, number> {
+  const counts: Record<GiftCardStatusTab, number> = {
+    all: 0,
+    expiring: 0,
+    expired: 0,
+  }
+  for (const card of cards) {
+    if (!matchesSearchAndFacets(card, filters)) {
+      continue
+    }
+    for (const tab of GIFT_CARD_STATUS_TABS) {
+      if (matchesStatusTab(card, tab, today)) {
+        counts[tab]++
+      }
+    }
+  }
+  return counts
 }
 
 function compareMerchant(a: ListableGiftCard, b: ListableGiftCard): number {
@@ -400,15 +455,15 @@ export function listStateFromQuery(query: Record<string, unknown>): GiftCardList
   const type = firstString(query.type)
   const currency = firstString(query.currency).toUpperCase()
   const sort = firstString(query.sort)
-  const statuses = firstString(query.status)
-    .split(',')
-    .filter((s): s is GiftCardStatusFilter => (GIFT_CARD_STATUS_FILTERS as readonly string[]).includes(s))
+  const status = firstString(query.status)
+  const balance = firstString(query.balance)
   return {
     filters: {
       query: firstString(query.q).slice(0, 200),
       type: isAccessType(type) ? type : null,
-      statuses: GIFT_CARD_STATUS_FILTERS.filter(s => statuses.includes(s)),
       currency: /^[A-Z]{3}$/.test(currency) ? currency : null,
+      balance: (GIFT_CARD_BALANCE_FILTERS as readonly string[]).includes(balance) ? balance as GiftCardBalanceFilter : null,
+      status: (GIFT_CARD_STATUS_TABS as readonly string[]).includes(status) ? status as GiftCardStatusTab : 'all',
     },
     sort: sort === 'merchant' ? 'merchant' : 'expiry',
   }
@@ -424,11 +479,14 @@ export function listStateToQuery(state: GiftCardListState): Record<string, strin
   if (state.filters.type) {
     query.type = state.filters.type
   }
-  if (state.filters.statuses.length) {
-    query.status = state.filters.statuses.join(',')
-  }
   if (state.filters.currency) {
     query.currency = state.filters.currency
+  }
+  if (state.filters.balance) {
+    query.balance = state.filters.balance
+  }
+  if (state.filters.status !== 'all') {
+    query.status = state.filters.status
   }
   if (state.sort !== 'expiry') {
     query.sort = state.sort

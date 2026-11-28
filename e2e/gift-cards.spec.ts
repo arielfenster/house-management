@@ -112,17 +112,35 @@ test('add, show, spend, update and use up gift cards; the other member sees them
     await expect(summary).toContainText('2 cards')
     await expect(summary).toContainText('₪550.50')
     await expect(summary).toContainText('1 expiring soon')
+    // Search: the term shows as a removable chip.
     await page.getByRole('searchbox', { name: 'Search gift cards' }).fill('ikea')
     await expect(summary).toContainText('1 of 2 cards')
     await expect(summary).toContainText('₪350.50')
     await expect(page).toHaveURL(/q=ikea/)
-    await page.getByRole('button', { name: 'Clear', exact: true }).click()
-    await page.getByRole('button', { name: 'Expiring soon', exact: true }).click()
+    await page.getByRole('button', { name: 'Remove search: “ikea”' }).click()
+    await expect(list.getByRole('listitem')).toHaveCount(2)
+
+    // Status tabs with counts (like the task list).
+    await expect(page.getByRole('button', { name: 'Expiring within 30 days, 1' })).toBeVisible()
+    await page.getByRole('button', { name: 'Expiring within 30 days, 1' }).click()
     await expect(list.getByRole('listitem')).toHaveCount(1)
     await page.reload()
     await waitForHydration(page)
     await expect(list.getByRole('listitem')).toHaveCount(1)
-    await page.getByRole('button', { name: 'Clear', exact: true }).click()
+    await page.getByRole('button', { name: 'All cards, 2' }).click()
+
+    // Filters sheet: type and balance; the Filters button counts them; chips remove them.
+    await page.getByRole('button', { name: 'Filters', exact: true }).click()
+    const filtersSheet = page.getByRole('dialog', { name: 'Filters' })
+    await filtersSheet.getByRole('button', { name: 'Code / PIN', exact: true }).click()
+    await filtersSheet.getByRole('button', { name: 'Known balance', exact: true }).click()
+    await filtersSheet.getByRole('button', { name: 'Show 1 card' }).click()
+    await expect(filtersSheet).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Filters (2 active)' })).toBeVisible()
+    await expect(list.getByRole('listitem')).toHaveCount(1)
+    await expect(shufersalRow).toBeVisible()
+    await page.getByRole('button', { name: 'Clear all' }).click()
+    await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible()
     await expect(list.getByRole('listitem')).toHaveCount(2)
 
     // The list never received a code or PIN.

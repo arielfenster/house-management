@@ -101,7 +101,7 @@ Context: the spec forbids a transaction history and wants spend + auto-delete to
 - Q14: expired cards stay listed, marked "Expired", until deleted manually.
 - Q16: "expiring soon" = within 30 days.
 - Q17: currencies are a fixed list in `shared/`: ILS (default), USD, EUR, GBP; DB check `^[A-Z]{3}$` only, so the list can grow without a migration.
-- Filters (your request): search over merchant, custom name and instructions; filter chips by type, status (expiring soon / expired / unknown balance) and currency; combinable, kept in the URL query.
+- Filters (your request): search over merchant, custom name and instructions; filter chips by type, status (expiring soon / expired / unknown balance) and currency; combinable, kept in the URL query. **Revised 2026-11-28 (your request):** the one-line chip row was hard to use, so the list now uses the task list's toolbar: search + Filters button (badge), active search/filters as removable chips, status tabs All / Expiring soon / Expired with counts (one at a time); type, balance (known/unknown), currency and sort live in a Filters sheet.
 
 ### D30 — Gift cards are household-shared only (Q12)
 You chose shared and asked to remove the private/shared option. No `visibility` column, no creator-only trigger; RLS is `is_member`, as files and shopping (D9 extends to gift cards). Consequences: a simpler policy set, storage reuse (D26); if private cards are ever wanted, add `visibility` like tasks and move attachments to a policy that checks the card.

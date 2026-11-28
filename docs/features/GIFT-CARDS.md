@@ -11,7 +11,7 @@ A household wallet for gift cards, vouchers and prepaid cards: everything needed
 - All cards are shared with the household (D30): no private/shared option.
 - Create, edit, delete; type-adaptive form.
 - Balance: record spending (subtract), update balance (replace), unknown balance. A card whose balance reaches exactly zero is deleted automatically.
-- List page: per-currency totals of known balances, active card count, expiring-soon count; **search** (merchant, custom name, instructions); **filters** by access type, status (expiring soon, expired, unknown balance) and currency; sort by expiry or merchant.
+- List page: per-currency totals of known balances, active card count, expiring-soon count; **search** (merchant, custom name, instructions); **status tabs** (All / Expiring soon / Expired, with counts); **filters** by access type, balance (known / unknown) and currency; sort by expiry or merchant. Same toolbar as the task list.
 - Detail sheet with **Show gift card** as the primary action (reveals code/PIN, the card image/barcode, link and instructions).
 
 ## 3. Out of scope
@@ -25,11 +25,12 @@ Private cards, transaction/spending history, purchase dates or descriptions, an 
 - I have a gift card I haven't checked: balance "Unknown" until I **Update balance** after checking the merchant site.
 
 ## 5. Main interactions
-- **List** (`/gift-cards`): compact summary line at the top, then a search input (matches merchant, custom name and instructions; case-insensitive, Hebrew ok; `/` or `Ctrl+K` focuses it on desktop) and one row of filter chips, horizontally scrollable on phones:
-  - **Type**: All, Code, Barcode, Account, Prepaid, Other (one at a time).
-  - **Status**: Expiring soon, Expired, Unknown balance (toggles; combine with type).
-  - **Currency**: one chip per currency in use, shown only when cards use more than one currency.
-  Search and filters combine (AND). The whole summary line (card count, per-currency totals, expiring-soon count) is computed from the cards currently shown, so searching "IKEA" gives e.g. "2 of 9 cards · ₪500.00 · 1 expiring soon"; a **Clear** chip appears when anything is active; the choice is kept in the URL query (`?type=barcode&status=expiring&q=ikea`) so it survives reload and back. Sort toggle (Expiry / Merchant). "+" (header button on desktop, floating button on phones, as on `/tasks`) opens the create sheet.
+- **List** (`/gift-cards`): compact summary line at the top, then the **same toolbar as the task list** (`TaskToolbar` → `GiftCardToolbar`), in three rows:
+  1. **Search box** (placeholder "Merchant, name, notes": it matches merchant, custom name and instructions; case-insensitive, Hebrew ok; `/` or `Ctrl+K` focuses it on desktop; Esc or × clears it) and a **Filters** button with a badge counting the active filters.
+  2. **Active search and filters** as removable chips (the search term in quotes with a search icon, then each filter with its section icon) and **Clear all**, shown only when something is active, so it is always explicit what is narrowing the list.
+  3. **Status tabs**, one at a time, with counts that include the search and filters: All, Expiring soon (≤ 30 days), Expired.
+  The **Filters sheet** (bottom sheet on phones, dialog on desktop, like the task Filters sheet) has chip sections with "Any": **Type** (the five access types), **Balance** (Known / Unknown), **Currency** (only when cards use more than one), and **Sort by** (Expiry date / Merchant A–Z). Filtering is live; "Show N cards" closes it.
+  Search, filters and tab combine (AND). The whole summary line (card count, per-currency totals, expiring-soon count) is computed from the cards currently shown, so searching "IKEA" gives e.g. "2 of 9 cards · ₪500.00 · 1 expiring soon"; tapping "expiring soon" selects that tab. Everything is kept in the URL query (`?q=ikea&type=barcode&balance=known&currency=USD&status=expiring&sort=merchant`) so it survives reload and back. "+" (header button on desktop, floating button on phones, as on `/tasks`) opens the create sheet.
 - **Row tap → detail sheet** (`ResponsiveSheet`): merchant, custom name, balance + "updated 3 days ago", expiry, type. Primary button **Show gift card**; secondary buttons **Record spending**, **Update balance**; a small menu with **Edit** and **Delete**.
 - **Show gift card** reveals whatever the card has: code and PIN (large monospace, copy buttons), the attachment (image shown full width on a white background so a barcode/QR in it can be scanned; PDF opened through a signed URL), the website link (new tab) and instructions. For type Barcode the image comes first. Revealed data is cleared when the sheet closes or the app goes to the background.
 - **Record spending**: one amount field (numeric keyboard, currency shown), Enter submits. Partial spend: immediate, toast "₪75 spent · ₪125 left" with **Undo** (restores the previous balance if nobody changed it since). Amount equal to the balance: the button reads "Use full balance — card will be deleted"; the card is hidden at once and deleted when the 8 s undo toast ends (same pattern as file delete, FILES-008).
@@ -91,7 +92,7 @@ Private cards, transaction/spending history, purchase dates or descriptions, an 
 - **Show gift card** displays the stored code/PIN, attachment (barcode image scannable from the screen), link and instructions; the list never contains them.
 - Recording spending subtracts exactly (decimal-safe); spending the exact balance (or updating it to 0) deletes the card; spending more than the balance or against an unknown balance is rejected.
 - Updating the balance replaces it and updates "last updated".
-- Totals are per currency; expiring-soon and expired cards are marked; search (merchant, name, instructions), type/status/currency filters and sort work, combine, and survive reload.
+- Totals are per currency; expiring-soon and expired cards are marked; search (merchant, name, instructions), status tabs, type/balance/currency filters and sort work, combine, show as removable chips, and survive reload.
 - Cards and their attachments are inaccessible to other households and signed-out users (table, RPC, routes, storage); the database holds no plaintext code or PIN.
 - Two simultaneous spends never take the balance below zero or delete the card twice.
 
