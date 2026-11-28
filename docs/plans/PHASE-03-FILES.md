@@ -20,7 +20,7 @@ Phase 0 done; `CreatableSelect`/`ResponsiveSheet` from Phase 1 (or built here if
 - [x] FILES-006: Preview via signed URL (image/PDF/download fallback)
 - [x] FILES-007: Edit description/group; group rename/delete
 - [x] FILES-008: Delete route (object then row) + failure handling
-- [ ] FILES-009: Playwright e2e + manual phone camera test
+- [x] FILES-009: Playwright e2e + manual phone camera test (e2e done; manual camera check on a real phone still pending)
 - [ ] FILES-010: Deploy
 
 ## Acceptance Criteria
