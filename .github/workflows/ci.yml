@@ -30,6 +30,9 @@ jobs:
     env:
       # Throwaway gift-card key for CI only (D27); the real one lives in Vercel.
       NUXT_GIFT_CARD_SECRET_KEY: Y2ktb25seS1naWZ0LWNhcmQta2V5LTMyLWJ5dGVzISE=
+      # Throwaway push/cron secrets for CI only (Phase 5); checked to stay out of the build output.
+      NUXT_VAPID_PRIVATE_KEY: ci-only-vapid-private-key-placeholder
+      NUXT_CRON_SECRET: ci-only-cron-secret-placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,10 +59,12 @@ jobs:
             echo "::error::SUPABASE_SECRET_KEY found in .output/public"
             exit 1
           fi
-          if grep -rqF "$NUXT_GIFT_CARD_SECRET_KEY" .output; then
-            echo "::error::NUXT_GIFT_CARD_SECRET_KEY found in the build output"
-            exit 1
-          fi
+          for name in NUXT_GIFT_CARD_SECRET_KEY NUXT_VAPID_PRIVATE_KEY NUXT_CRON_SECRET; do
+            if grep -rqF "${!name}" .output; then
+              echo "::error::$name found in the build output"
+              exit 1
+            fi
+          done
 
       - run: npx playwright install --with-deps chromium
       # Uses the build above (playwright.config.ts skips `nuxt build` when CI is set).
