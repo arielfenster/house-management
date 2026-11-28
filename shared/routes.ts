@@ -61,4 +61,6 @@ export const API_ROUTES = {
   giftCard: (cardId: string) => `/api/gift-cards/${encodeURIComponent(cardId)}`,
   /** POST: send a test notification to the caller's devices, see server/api/push/test.post.ts. */
   pushTest: '/api/push/test',
+  /** GET: the VAPID public key the browser subscribes with, see server/api/push/public-key.get.ts. */
+  pushPublicKey: '/api/push/public-key',
 } as const

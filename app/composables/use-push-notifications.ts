@@ -43,7 +43,6 @@ async function readyRegistration(): Promise<ServiceWorkerRegistration | null> {
 /** Subscribe / unsubscribe this device and send a test push. Client-only (call from onMounted or event handlers). */
 export function usePushNotifications() {
   const supabase = useSupabaseClient()
-  const config = useRuntimeConfig()
   const status = useState<PushStatus>('push-status', () => 'checking')
   const busy = ref(false)
 
@@ -83,12 +82,13 @@ export function usePushNotifications() {
 
   /** Asks for permission, subscribes and saves. Resolves to an error message, or null. */
   async function enable(): Promise<string | null> {
-    const publicKey = config.public.vapidPublicKey as string
-    if (!publicKey) {
-      return 'Notifications are not set up on the server yet.'
-    }
     busy.value = true
     try {
+      // The VAPID public key lives in server config (NUXT_VAPID_PUBLIC_KEY); it is public, so a route hands it out.
+      const { publicKey } = await $fetch<{ publicKey: string | null }>(API_ROUTES.pushPublicKey).catch(() => ({ publicKey: null }))
+      if (!publicKey) {
+        return 'Notifications are not set up on the server yet.'
+      }
       const permission = await Notification.requestPermission()
       if (permission !== 'granted') {
         status.value = permission === 'denied' ? 'denied' : 'off'

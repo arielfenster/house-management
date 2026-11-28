@@ -55,7 +55,7 @@ then share the new password privately; the user can sign in with it immediately.
 |---|---|
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (publishable/anon; named `SUPABASE_KEY` until 2026-11-29, which `@nuxtjs/supabase` still accepts) | public/runtime |
 | `SUPABASE_SECRET_KEY` (service role; `@nuxtjs/supabase` v2 name, replaces deprecated `SUPABASE_SERVICE_KEY`) | server only |
-| `NUXT_PUBLIC_VAPID_PUBLIC_KEY` (public), `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT` | web push (Phase 5). Generate the pair with `npx web-push generate-vapid-keys`; subject = the app URL. Private key server only. Changing the pair invalidates every device subscription (users turn notifications on again) |
+| `NUXT_VAPID_PUBLIC_KEY` (public; served to the browser by `GET /api/push/public-key`), `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT` | web push (Phase 5). Generate the pair with `npx web-push generate-vapid-keys`; subject = the app URL. Private key server only. Changing the pair invalidates every device subscription (users turn notifications on again) |
 | `NUXT_CRON_SECRET` | server only (Phase 5); the same value is stored in Supabase Vault as `cron_secret` for the pg_net job |
 | `NUXT_GIFT_CARD_SECRET_KEY` | server only (Phase 4, D27): 32 random bytes, base64 (`openssl rand -base64 32`). Same value in every environment that reads the same database; **back it up in a password manager** — without it stored gift-card codes cannot be decrypted. CI uses a throwaway test key |
 

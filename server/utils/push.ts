@@ -68,9 +68,9 @@ export function createPushSender(vapid: VapidConfig): PushSender | null {
 }
 
 /** The configured sender for this request's runtime config. */
-export function pushSenderFromConfig(config: { vapidPrivateKey: string, vapidSubject: string, public: { vapidPublicKey: string } }): PushSender | null {
+export function pushSenderFromConfig(config: { vapidPublicKey: string, vapidPrivateKey: string, vapidSubject: string }): PushSender | null {
   return createPushSender({
-    publicKey: config.public.vapidPublicKey,
+    publicKey: config.vapidPublicKey,
     privateKey: config.vapidPrivateKey,
     subject: config.vapidSubject,
   })

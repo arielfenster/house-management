@@ -23,15 +23,13 @@ export default defineNuxtConfig({
   runtimeConfig: {
     // Server only (D27): AES-256-GCM key for gift-card codes/PINs, set by NUXT_GIFT_CARD_SECRET_KEY at runtime.
     giftCardSecretKey: '',
-    // Server only (Phase 5): web push signing key (NUXT_VAPID_PRIVATE_KEY), its contact URL (NUXT_VAPID_SUBJECT) and
-    // the shared secret the pg_cron job sends to /api/cron/reminders (NUXT_CRON_SECRET).
+    // Phase 5 web push: the VAPID key pair (NUXT_VAPID_PUBLIC_KEY, NUXT_VAPID_PRIVATE_KEY), its contact URL
+    // (NUXT_VAPID_SUBJECT) and the shared secret the pg_cron job sends to /api/cron/reminders (NUXT_CRON_SECRET).
+    // All server config; the public key reaches the browser through GET /api/push/public-key when subscribing.
+    vapidPublicKey: '',
     vapidPrivateKey: '',
     vapidSubject: '',
     cronSecret: '',
-    public: {
-      // Browser-safe half of the VAPID key pair, used to subscribe (NUXT_PUBLIC_VAPID_PUBLIC_KEY).
-      vapidPublicKey: '',
-    },
   },
   supabase: {
     // Typed client everywhere: useSupabaseClient() / serverSupabaseClient(event) get this Database type.
