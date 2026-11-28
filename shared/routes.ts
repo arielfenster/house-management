@@ -12,6 +12,7 @@ export const ROUTES = {
   tasks: '/tasks',
   files: '/files',
   shopping: '/shopping',
+  giftCards: '/gift-cards',
   notifications: '/notifications',
 } as const
 

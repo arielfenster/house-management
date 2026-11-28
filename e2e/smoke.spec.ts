@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { APP_HOME, ROUTES } from '../shared/routes'
 import { deleteUser, newUser } from './support/users'
 
-// FOUNDATION-012 smoke: signup → create household → the four routes → log out → log in.
+// FOUNDATION-012 smoke: signup → create household → the five routes → log out → log in.
 // Runs once per project (phone bottom bar, desktop sidebar), each with its own user.
 
 const NAV_PAGES = [
@@ -13,6 +13,10 @@ const NAV_PAGES = [
   {
     label: 'Shopping',
     path: ROUTES.shopping,
+  },
+  {
+    label: 'Gift cards',
+    path: ROUTES.giftCards,
   },
   {
     label: 'Notifications',
@@ -48,10 +52,10 @@ test('sign up, create a household, navigate, log out and back in', async ({ page
     await expect(page).toHaveURL(urlPath(APP_HOME))
     await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible()
 
-    // The visible nav (bottom bar on phones, sidebar on desktop): exactly four destinations.
+    // The visible nav (bottom bar on phones, sidebar on desktop): exactly five destinations.
     const nav = page.getByRole('navigation', { name: 'Main' })
     await expect(nav).toHaveCount(1)
-    await expect(nav.getByRole('link')).toHaveCount(4)
+    await expect(nav.getByRole('link')).toHaveCount(5)
 
     for (const { label, path } of NAV_PAGES) {
       const link = nav.getByRole('link', { name: label })

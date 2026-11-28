@@ -9,6 +9,9 @@
 // assigned to Ariel, Noa or nobody; notes; long and Hebrew titles; extra categories and rooms; completed one-time
 // tasks (Done tab); completion history (on time, late, early, by both members) on several repeating tasks.
 // Shopping: the household's list with a few unsectioned items on top, five sections and Hebrew items.
+// Gift cards: one per access type, ILS + USD, expired / expiring soon / unknown balance, Hebrew merchant; codes and
+// PINs encrypted with NUXT_GIFT_CARD_SECRET_KEY from .env (skipped when it is not set).
+import { createCipheriv, randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '../types/database.types.ts'
@@ -29,6 +32,41 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url) || !secretKey || !pu
   console.error('Refusing to run: SUPABASE_URL must be the local stack (http://127.0.0.1:54321), with SUPABASE_KEY and SUPABASE_SECRET_KEY set.')
   process.exit(1)
 }
+
+const giftCardKey = process.env.NUXT_GIFT_CARD_SECRET_KEY ? Buffer.from(process.env.NUXT_GIFT_CARD_SECRET_KEY, 'base64') : null
+
+/** Same format as server/utils/gift-card-secrets.ts (AES-256-GCM, card id as AAD); that module can't be imported by a plain node script. */
+function encryptSecret(cardId: string, plaintext: string): string {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', giftCardKey!, iv)
+  cipher.setAAD(Buffer.from(cardId, 'utf8'))
+  const data = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()])
+  return ['v1', iv.toString('base64url'), cipher.getAuthTag().toString('base64url'), data.toString('base64url')].join(':')
+}
+
+interface DemoGiftCard {
+  merchant: string
+  name?: string
+  type: 'code' | 'barcode' | 'account' | 'prepaid' | 'other'
+  balance: number | null
+  currency?: string
+  /** Days from today; null = no expiry. */
+  expires: number | null
+  code?: string
+  pin?: string
+  url?: string
+  instructions?: string
+  by: 'ariel' | 'noa'
+}
+
+const GIFT_CARDS: DemoGiftCard[] = [
+  { merchant: 'Shufersal', name: 'Birthday voucher', type: 'code', balance: 200, expires: 120, code: '6001-2345-6789-0123', pin: '4821', by: 'ariel' },
+  { merchant: 'IKEA', type: 'barcode', balance: 350, expires: 21, code: '7290012345678', instructions: 'Show the barcode at any checkout.', by: 'noa' },
+  { merchant: 'Amazon', type: 'account', balance: 50, currency: 'USD', expires: null, url: 'https://www.amazon.com/gc/redeem', instructions: 'Already added to Ariel\'s account.', by: 'ariel' },
+  { merchant: 'Max prepaid', type: 'prepaid', balance: null, expires: 400, code: '5326 1000 2000 3000', url: 'https://www.max.co.il', by: 'noa' },
+  { merchant: 'סטימצקי', name: 'Books', type: 'code', balance: 79.9, expires: -10, code: 'ST-99812', by: 'noa' },
+  { merchant: 'BuyMe', type: 'other', balance: 120, expires: 5, code: 'BM-7781-2210', instructions: 'Redeemable at Fox, Castro and Golf.', by: 'ariel' },
+]
 
 const admin = createClient<Database>(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } })
 
@@ -277,9 +315,34 @@ async function main() {
     throw new Error(`insert shopping items: ${itemError.message}`)
   }
 
+  // Gift cards (Phase 4).
+  const cardRows = GIFT_CARDS.map((card) => {
+    const id = crypto.randomUUID()
+    return {
+      id,
+      household_id: householdId,
+      created_by: card.by === 'ariel' ? ariel.id : noa.id,
+      merchant: card.merchant,
+      name: card.name ?? null,
+      access_type: card.type,
+      current_balance: card.balance,
+      currency: card.currency ?? 'ILS',
+      expires_on: card.expires === null ? null : addDays(today, card.expires),
+      code_secret: giftCardKey && card.code ? encryptSecret(id, card.code) : null,
+      pin_secret: giftCardKey && card.pin ? encryptSecret(id, card.pin) : null,
+      website_url: card.url ?? null,
+      instructions: card.instructions ?? null,
+    }
+  })
+  const { error: cardError } = await admin.from('gift_cards').insert(cardRows)
+  if (cardError) {
+    throw new Error(`insert gift cards: ${cardError.message}`)
+  }
+
   const open = TASKS.filter(t => t.doneDaysAgo === undefined).length
   console.log(`Demo ready in "Our home" (${TIMEZONE}): ${open} open tasks, ${TASKS.length - open} done, ${completions.length} completions; `
-    + `${items.length} shopping items in ${sections.length} sections.`)
+    + `${items.length} shopping items in ${sections.length} sections; ${cardRows.length} gift cards`
+    + `${giftCardKey ? '' : ' (no codes: NUXT_GIFT_CARD_SECRET_KEY not set)'}.`)
   console.log(`Log in as ${ARIEL.email} (Ariel) or ${NOA.email} (Noa), password "${PASSWORD}".`)
 }
 

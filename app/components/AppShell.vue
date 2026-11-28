@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { BellIcon, CircleUserRoundIcon, FolderIcon, ListChecksIcon, ShoppingCartIcon } from '@lucide/vue'
+import { BellIcon, CircleUserRoundIcon, FolderIcon, GiftIcon, ListChecksIcon, ShoppingCartIcon } from '@lucide/vue'
 import { ROUTES } from '#shared/routes'
 
 interface NavItem {
@@ -9,7 +9,7 @@ interface NavItem {
   icon: Component
 }
 
-// Exactly four destinations, same order on phone and desktop (docs/05-UI-UX-GUIDELINES.md).
+// Five destinations, same order on phone and desktop (docs/05-UI-UX-GUIDELINES.md; Gift cards added in Phase 4, D29).
 const NAV_ITEMS: NavItem[] = [
   {
     to: ROUTES.tasks,
@@ -25,6 +25,11 @@ const NAV_ITEMS: NavItem[] = [
     to: ROUTES.shopping,
     label: 'Shopping',
     icon: ShoppingCartIcon,
+  },
+  {
+    to: ROUTES.giftCards,
+    label: 'Gift cards',
+    icon: GiftIcon,
   },
   {
     to: ROUTES.notifications,
@@ -83,7 +88,7 @@ function isActive(item: NavItem): boolean {
       class="fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
       aria-label="Main"
     >
-      <ul class="grid grid-cols-4">
+      <ul class="grid grid-cols-5">
         <li v-for="item in NAV_ITEMS" :key="item.to">
           <NuxtLink
             :to="item.to"
