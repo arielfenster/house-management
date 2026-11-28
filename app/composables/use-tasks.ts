@@ -19,6 +19,10 @@ export interface TaskListItem {
   roomId: string | null
   roomName: string | null
   assignedTo: string | null
+  /** Per-task reminder override in days (recurring tasks); null = the member's default (NOTIF-005). */
+  remindDaysBefore: number | null
+  visibility: 'private' | 'shared'
+  createdBy: string | null
   lastCompletedAt: string | null
   /** One-time tasks only: when it was completed (null = open). */
   completedAt: string | null
@@ -36,7 +40,7 @@ interface CompleteResponse {
 
 const UNDO_TOAST_MS = 8000
 
-const TASK_COLUMNS = 'id, title, description, kind, due_date, recurrence_unit, recurrence_interval, assigned_to, category_id, room_id, last_completed_at, completed_at, created_at, task_categories(name), rooms(name)'
+const TASK_COLUMNS = 'id, title, description, kind, due_date, recurrence_unit, recurrence_interval, assigned_to, remind_days_before, visibility, created_by, category_id, room_id, last_completed_at, completed_at, created_at, task_categories(name), rooms(name)'
 
 interface TaskRow {
   id: string
@@ -47,6 +51,9 @@ interface TaskRow {
   recurrence_unit: string | null
   recurrence_interval: number | null
   assigned_to: string | null
+  remind_days_before: number | null
+  visibility: string
+  created_by: string | null
   category_id: string | null
   room_id: string | null
   last_completed_at: string | null
@@ -70,6 +77,9 @@ function toItem(row: TaskRow): TaskListItem {
     roomId: row.room_id,
     roomName: row.rooms?.name ?? null,
     assignedTo: row.assigned_to,
+    remindDaysBefore: row.remind_days_before,
+    visibility: row.visibility === 'private' ? 'private' : 'shared',
+    createdBy: row.created_by,
     lastCompletedAt: row.last_completed_at,
     completedAt: row.completed_at,
     createdAt: row.created_at,
@@ -212,6 +222,9 @@ export function useTasks() {
       roomId: null,
       roomName: null,
       assignedTo: null,
+      remindDaysBefore: null,
+      visibility: 'shared',
+      createdBy: null,
       lastCompletedAt: null,
       completedAt: null,
       createdAt: new Date().toISOString(),

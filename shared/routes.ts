@@ -59,4 +59,6 @@ export const API_ROUTES = {
   giftCardSpend: (cardId: string) => `/api/gift-cards/${encodeURIComponent(cardId)}/spend`,
   /** DELETE: delete a gift card (row, then its attachment), see server/api/gift-cards/[id]/index.delete.ts. */
   giftCard: (cardId: string) => `/api/gift-cards/${encodeURIComponent(cardId)}`,
+  /** POST: send a test notification to the caller's devices, see server/api/push/test.post.ts. */
+  pushTest: '/api/push/test',
 } as const

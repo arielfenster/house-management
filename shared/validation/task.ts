@@ -81,6 +81,12 @@ export const taskFormSchema = v.pipe(
       v.transform(text => (text === '' ? Number.NaN : Number(text))),
     ),
     recurrenceUnit: v.picklist(RECURRENCE_UNITS),
+    // Per-task reminder override (NOTIF-005): '' = the member's default, else whole days before (0–60).
+    remindDaysBefore: v.pipe(
+      v.string(),
+      v.transform(text => (text === '' ? null : Number(text))),
+      v.nullable(v.pipe(v.number(), v.integer('Choose when to be reminded.'), v.minValue(0), v.maxValue(60))),
+    ),
     assignedTo: v.pipe(
       v.string(),
       v.transform(text => text || null),
@@ -114,6 +120,8 @@ export interface TaskFormValues {
   recurrenceInterval: string
   recurrenceUnit: RecurrenceUnit
   assignedTo: string
+  /** '' = the member's default reminder timing; else days before as text. */
+  remindDaysBefore: string
   /** '' = None. */
   categoryId: string
   roomId: string
@@ -130,6 +138,7 @@ export interface TaskFormColumns {
   recurrence_unit: RecurrenceUnit | null
   recurrence_interval: number | null
   assigned_to: string | null
+  remind_days_before: number | null
   category_id: string | null
   room_id: string | null
 }
@@ -144,6 +153,8 @@ export function taskFormToColumns(form: TaskFormOutput): TaskFormColumns {
     recurrence_unit: recurring ? form.recurrenceUnit : null,
     recurrence_interval: recurring ? form.recurrenceInterval : null,
     assigned_to: form.assignedTo,
+    // Only repeating tasks are reminded; a one-time task keeps no override.
+    remind_days_before: recurring ? form.remindDaysBefore : null,
     category_id: form.categoryId,
     room_id: form.roomId,
   }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { REMINDER_DAY_OPTIONS, reminderDaysLabel } from '#shared/reminders'
 import * as v from 'valibot'
 import { Trash2Icon } from '@lucide/vue'
 import type { HouseholdMember } from '~/composables/use-household-members'
@@ -51,6 +52,7 @@ function initialValues(): TaskFormValues {
     recurrenceInterval: String(task?.recurrenceInterval ?? 1),
     recurrenceUnit: task?.recurrenceUnit ?? 'week',
     assignedTo: task?.assignedTo ?? '',
+    remindDaysBefore: task?.remindDaysBefore === null || task?.remindDaysBefore === undefined ? '' : String(task.remindDaysBefore),
     categoryId: task?.categoryId ?? '',
     roomId: task?.roomId ?? '',
   }
@@ -68,6 +70,26 @@ watch(open, (isOpen) => {
     errors.value = {}
     formError.value = ''
   }
+})
+
+const { settings: reminderSettings } = useReminderSettings()
+const remindOptions = computed(() => {
+  const defaultDays = reminderSettings.value?.reminderDaysBefore
+  const days = new Set<number>(REMINDER_DAY_OPTIONS)
+  // An override saved earlier with another value still shows.
+  if (props.task?.remindDaysBefore != null) {
+    days.add(props.task.remindDaysBefore)
+  }
+  return [
+    {
+      value: '',
+      label: defaultDays === undefined ? 'Default' : `Default (${reminderDaysLabel(defaultDays).toLowerCase()})`,
+    },
+    ...[...days].sort((a, b) => a - b).map(d => ({
+      value: String(d),
+      label: reminderDaysLabel(d),
+    })),
+  ]
 })
 
 const isEdit = computed(() => props.task !== null)
@@ -270,6 +292,9 @@ function remove() {
       />
 
       <FormSelect id="task-assignee" v-model="form.assignedTo" label="Assigned to" :options="assigneeOptions" :error="errors.assignedTo" />
+
+      <!-- Repeating tasks only (NOTIF-005): when to send the reminder; "Default" follows the Notifications page. -->
+      <FormSelect v-if="recurring" id="task-remind" v-model="form.remindDaysBefore" label="Remind me" :options="remindOptions" :error="errors.remindDaysBefore" />
 
       <FormTextarea
         id="task-description"

@@ -14,13 +14,13 @@ Subscription + preference storage, reminder job, push delivery, `/notifications`
 ## Implementation
 - [x] NOTIF-001: Migration — `push_subscriptions`, `reminder_log`, profile prefs columns usage, RLS (`20261128180000_notifications.sql`; writes through `save_push_subscription`, which takes an endpoint over from another account; reminder_log has no client access; tests `supabase/tests/rls/notifications.test.ts`; prod push at NOTIF-011)
 - [x] NOTIF-002: Generate VAPID keys; env config; service worker push + notificationclick (opens `/tasks?task=<id>`) in `service-worker/sw.ts` (D20) (`web-push` 3.6.7 pinned; env `NUXT_PUBLIC_VAPID_PUBLIC_KEY`, `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT`, `NUXT_CRON_SECRET`; local dev keys in `.env`; payload type `shared/push-payload.ts` (same-origin paths only); `/tasks?task=<id>` opens the task)
-- [ ] NOTIF-003: Subscribe/unsubscribe composable + status detection (denied/unsupported/iOS-not-installed)
-- [ ] NOTIF-004: `/notifications` page: toggle, status, defaults, test push
-- [ ] NOTIF-005: Per-task reminder override field in task form
+- [x] NOTIF-003: Subscribe/unsubscribe composable + status detection (denied/unsupported/iOS-not-installed) (`usePushNotifications`; an existing subscription is re-saved on load so the signed-in user owns it)
+- [x] NOTIF-004: `/notifications` page: toggle, status, defaults, test push (`POST /api/push/test` as the user, `server/utils/push.ts` + `test-push.ts`; defaults incl. the "Remind me about repeating tasks" master switch, saved on change)
+- [x] NOTIF-005: Per-task reminder override field in task form ("Remind me" for repeating tasks: Default (…) / on the due date / N days before; cleared for one-time tasks)
 - [x] NOTIF-006: Pure eligibility function (tz/hour/offset/recipients) + unit tests (`shared/reminders.ts`: recipients, reminder date/window, messages, upcoming list; window = reminder time … end of the due date in the household timezone; 10 tests)
 - [ ] NOTIF-007: `/api/cron/reminders` (secret auth, claim-then-send, cleanup of 404/410) + tests with mocked web-push
 - [ ] NOTIF-008: pg_cron + pg_net hourly job with Vault-stored secret; log-table cleanup job
-- [ ] NOTIF-009: Upcoming-reminders list (computed)
+- [x] NOTIF-009: Upcoming-reminders list (computed) (on /notifications: the user's next 10 reminders from open repeating tasks, tap opens the task)
 - [ ] NOTIF-010: Real-device verification (Android + installed iOS PWA) with app closed
 - [ ] NOTIF-011: Deploy
 
