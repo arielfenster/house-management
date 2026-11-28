@@ -186,12 +186,30 @@ export function useFiles() {
     return null
   }
 
+  /** Saves description and group (FILES-007). Resolves to an error message, or null on success. */
+  async function updateFile(id: string, columns: FileFormColumns): Promise<string | null> {
+    const { data: row, error: updateError } = await supabase
+      .from('files')
+      .update(columns)
+      .eq('id', id)
+      .select(FILE_COLUMNS)
+      .single()
+    if (updateError || !row) {
+      // No row back: deleted meanwhile, or the group was deleted by the other member.
+      await refresh()
+      return 'Could not save the file. Please try again.'
+    }
+    replace(row.id, toItem(row))
+    return null
+  }
+
   return {
     files: data,
     pending,
     error,
     refresh,
     upload,
+    updateFile,
     replace,
   }
 }

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { FolderOpenIcon, PlusIcon, SearchIcon, XIcon } from '@lucide/vue'
+import { FolderOpenIcon, PencilIcon, PlusIcon, SearchIcon, XIcon } from '@lucide/vue'
 import { DEFAULT_GROUP_LABEL, filterFiles, type GroupFilter } from '#shared/files'
 
 // Files (features/FILES.md): "Add file" (header on desktop, floating button on phones) opens the upload sheet
 // (FILES-004); search on description + filename and group chips (FILES-005); newest first; image thumbnails and
-// tap → preview (FILES-006).
+// tap → preview (FILES-006), with Edit (description/group; groups managed in the picker, FILES-007).
 // The household's files are all loaded (small list), so searching and filtering happen in the browser, instantly.
-const { files, pending, error, refresh, upload } = useFiles()
+const { files, pending, error, refresh, upload, updateFile } = useFiles()
 const { values: groups } = useTaskList('file_groups', { reservedName: DEFAULT_GROUP_LABEL })
 
 const { thumbnailOf } = useFileThumbnails(files)
@@ -17,10 +17,26 @@ const previewId = ref<string | null>(null)
 // Looked up by id so the sheet follows edits and closes if the file disappears (deleted by the other member).
 const previewFile = computed(() => files.value.find(f => f.id === previewId.value) ?? null)
 
+const editOpen = ref(false)
+
 function openPreview(id: string) {
   previewId.value = id
   previewOpen.value = true
 }
+
+function openEdit() {
+  previewOpen.value = false
+  editOpen.value = true
+}
+
+// The file was deleted (e.g. by the other member, seen on refresh): close its sheets.
+watch(previewFile, (file) => {
+  if (!file) {
+    previewOpen.value = false
+    editOpen.value = false
+  }
+})
+
 const query = ref('')
 const groupFilter = ref<GroupFilter>({ kind: 'all' })
 
@@ -161,7 +177,16 @@ const loading = computed(() => pending.value && !files.value.length)
       />
     </ul>
 
-    <FilePreviewSheet v-model:open="previewOpen" :file="previewFile" />
+    <FilePreviewSheet v-model:open="previewOpen" :file="previewFile">
+      <template #actions>
+        <Button type="button" variant="ghost" class="w-full" @click="openEdit">
+          <PencilIcon />
+          Edit description or group
+        </Button>
+      </template>
+    </FilePreviewSheet>
+
+    <FileEditSheet v-model:open="editOpen" :file="previewFile" :save="updateFile" @groups-changed="refresh()" />
 
     <FileUploadSheet v-model:open="uploadOpen" :upload="upload" @groups-changed="refresh()" />
 

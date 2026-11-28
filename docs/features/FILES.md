@@ -15,7 +15,7 @@ OCR, AI processing, receipt extraction, workflows, financial tracking, private f
 - I create a "Warranties" group while uploading.
 
 ## 5. Main interactions
-"+" → sheet: choose file / take photo → description → group (default General files, creatable) → Save. List: search input + group chips. Row tap → preview. Row menu: edit, delete.
+"+" → sheet: choose file / take photo → description → group (default General files, creatable) → Save. List: search input + group chips. Row tap → preview, which also holds Edit (description, group) and Delete (no separate row menu: one tap target per row on phones). Groups are created, renamed and deleted from the group picker.
 
 ## 6. UI behavior
 Compact list rows (thumbnail for images, icon otherwise, description primary, filename + date + group secondary). Preview: image viewer / PDF in-page viewer (or open signed URL); other types: download. Upload shows progress; failure keeps the form so the user can retry.
