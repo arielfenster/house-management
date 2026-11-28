@@ -1,6 +1,6 @@
 # Phase 5: Notifications
 
-Status: In Progress (2026-11-28)
+Status: Deployed (2026-11-29); real-device check (NOTIF-010) pending
 
 ## Goal
 Push reminders before recurring tasks are due, working with the app closed.
@@ -22,14 +22,14 @@ Subscription + preference storage, reminder job, push delivery, `/notifications`
 - [x] NOTIF-008: pg_cron + pg_net hourly job with Vault-stored secret; log-table cleanup job (`20261129090000_reminders_cron.sql`; URL and secret from Vault `reminders_url`/`cron_secret`, no-op until set; verified locally: job POSTs with the secret header and gets 200; setup steps in 08 "Reminder job")
 - [x] NOTIF-009: Upcoming-reminders list (computed) (on /notifications: the user's next 10 reminders from open repeating tasks, tap opens the task)
 - [ ] NOTIF-010: Real-device verification (Android + installed iOS PWA) with app closed
-- [ ] NOTIF-011: Deploy
+- [x] NOTIF-011: Deploy (both migrations on prod; Vercel: `NUXT_VAPID_PUBLIC_KEY`, `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT`, `NUXT_CRON_SECRET`, `SUPABASE_SECRET_KEY`; Vault `reminders_url` + `cron_secret`; verified 2026-11-29: `/api/push/public-key` serves the key, cron route rejects a wrong secret, a manual `private.run_reminders()` got 200 from the app)
 
 ## Acceptance Criteria
 - [ ] Users can enable notifications and register devices
 - [ ] Upcoming recurring tasks trigger reminders; per-task timing works
-- [ ] No duplicate reminders (concurrent runs tested)
+- [x] No duplicate reminders (concurrent runs tested)
 - [ ] Works with no open tab
-- [ ] Failed/unsupported subscriptions handled
+- [x] Failed/unsupported subscriptions handled
 
 ## Verification
 Unit/integration tests, manual device checks, typecheck/lint/build, review that the cron route is the only service-role path.
