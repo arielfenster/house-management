@@ -1,6 +1,6 @@
 # Feature: Gift Cards (`/gift-cards`)
 
-Status: **Approved** (planning 2026-11-28; decisions D26–D32).
+Status: **Implemented and deployed** (2026-11-28, Phase 4; decisions D26–D32).
 
 ## 1. Purpose
 A household wallet for gift cards, vouchers and prepaid cards: everything needed to redeem a card in one place, the latest known balance, and a quick way to pull a card up at the till. It organizes cards. It does **not** process payments or keep a transaction history.

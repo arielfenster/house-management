@@ -1,6 +1,6 @@
 # Phase 4: Gift Cards
 
-Status: In Progress — planned 2026-11-28 (D26–D32)
+Status: Implemented and deployed (2026-11-28); manual checks on a real phone pending (Show gift card with a real account, barcode scan)
 
 ## Goal
 A household wallet for gift cards, vouchers and prepaid cards: find a card at the till, show its code/barcode, keep the latest known balance.
@@ -24,17 +24,17 @@ Each task is implemented, verified and committed on its own (`GIFT-00X: …`).
 - [x] GIFT-008: Detail sheet (`GiftCardDetailSheet`; verified in the browser: code/PIN decrypted on Show, image via signed URL, hidden on close/background, `?card=` deep link) + **Show gift card** — code/PIN fetched on demand with copy buttons, attachment via signed URL (image full width on white, PDF open), link + instructions; clear revealed data on close / `visibilitychange`. Deep link `?card=<id>` opens the sheet.
 - [x] GIFT-009: Balance + delete actions (`GiftCardAmountSheet` + `useGiftCards`; verified: partial spend + undo, overspend message, full spend hidden → undo / deleted after 8 s, balance → unknown, edit code via Change, delete removes row and image object) — Record spending (partial: immediate + conditional Undo; full: hide, 8 s undo, then request), Update balance (direct update under RLS; 0 → delete flow), Delete with undo; error toasts for `insufficient_balance`, `balance_unknown`, `gift_card_not_found`.
 - [x] GIFT-010: Playwright e2e (passes on phone + desktop against a production build; full suite 32 passed / 4 project-skips; demo cards were added in GIFT-006) (phone + desktop, `e2e/gift-cards.spec.ts`): create each type, show, spend, update, spend to zero, second member sees and spends a card, attachment upload/replace/view, list response contains no secrets; demo seed cards (`scripts/seed-demo.ts`).
-- [ ] GIFT-011: Deploy — migration pushed to prod, `NUXT_GIFT_CARD_SECRET_KEY` set in Vercel (and saved in a password manager), live verification (routes 401 signed out, RLS on `gift_cards`), docs updated; manual check that a barcode screenshot scans from a phone screen.
+- [x] GIFT-011: Deploy (migration applied in GIFT-001; `NUXT_GIFT_CARD_SECRET_KEY` set in Vercel Production by the user; pushed to `main`, live in ~60 s; all four routes answer 401 `not_authenticated` signed out, secrets route `Cache-Control: no-store`; still to do by hand: add/show a card with a real account and scan a barcode screenshot at a till) — migration pushed to prod, `NUXT_GIFT_CARD_SECRET_KEY` set in Vercel (and saved in a password manager), live verification (routes 401 signed out, RLS on `gift_cards`), docs updated; manual check that a barcode screenshot scans from a phone screen.
 
 ## Acceptance Criteria
-- [ ] All five access types can be created, edited and deleted; form shows only relevant fields
-- [ ] Show gift card reveals code/PIN, attachment (scannable barcode image), link and instructions; the list never loads them
-- [ ] Spending subtracts exactly; exact balance (or update to 0) deletes the card; overspend and unknown balance rejected
-- [ ] Update balance replaces it and updates the timestamp
-- [ ] Totals per currency, expiring-soon/expired marking, search, filter, sort work
-- [ ] Cards and attachments are inaccessible to other households and signed-out users
-- [ ] No plaintext code/PIN in the database
-- [ ] Concurrent spends are correct (tested)
+- [x] All five access types can be created, edited and deleted; form shows only relevant fields
+- [x] Show gift card reveals code/PIN, attachment (scannable barcode image), link and instructions; the list never loads them
+- [x] Spending subtracts exactly; exact balance (or update to 0) deletes the card; overspend and unknown balance rejected
+- [x] Update balance replaces it and updates the timestamp
+- [x] Totals per currency, expiring-soon/expired marking, search, filter, sort work
+- [x] Cards and attachments are inaccessible to other households and signed-out users
+- [x] No plaintext code/PIN in the database
+- [x] Concurrent spends are correct (tested)
 
 ## Verification
 RLS/storage/RPC/concurrency tests, unit tests, server-util tests, e2e, typecheck/lint/build, bundle secret check, authorization review (no service role; every route runs as the user), manual barcode scan from a phone.
