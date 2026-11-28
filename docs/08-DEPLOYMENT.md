@@ -11,7 +11,7 @@
 | App | https://house-management-puce.vercel.app (Vercel Hobby, Git integration: every push to `main` deploys; PRs get preview deploys) |
 | Functions region | `fra1`, set in `nuxt.config.ts` (`nitro.vercel.functions.regions`) to sit next to the database |
 | Supabase | project `house-management`, ref `tblaawpxvpttnwhskmbm`, region `eu-central-1` (Frankfurt), Free plan, Postgres 17 |
-| Vercel env vars | `SUPABASE_URL`, `SUPABASE_KEY` (publishable), `NUXT_GIFT_CARD_SECRET_KEY` (Production, set 2026-11-28 for Phase 4; read at runtime, never in the build; backed up in a password manager). `SUPABASE_SECRET_KEY` is **not** set: no server code uses it yet; add it when the first server route needs it (Phase 5 cron) |
+| Vercel env vars | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (publishable), `NUXT_GIFT_CARD_SECRET_KEY` (Production, set 2026-11-28 for Phase 4; read at runtime, never in the build; backed up in a password manager). `SUPABASE_SECRET_KEY` is **not** set: no server code uses it yet; add it when the first server route needs it (Phase 5 cron) |
 
 Project creation choices: Data API on, "Grant API access to new tables automatically" on (same as local/CI; every migration revokes and grants explicitly), "Enable RLS on new tables automatically" on (safety net; migrations enable RLS explicitly).
 
@@ -53,7 +53,7 @@ then share the new password privately; the user can sign in with it immediately.
 ## Environment variables
 | Var | Scope |
 |---|---|
-| `SUPABASE_URL`, `SUPABASE_KEY` (publishable/anon) | public/runtime |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (publishable/anon; named `SUPABASE_KEY` until 2026-11-29, which `@nuxtjs/supabase` still accepts) | public/runtime |
 | `SUPABASE_SECRET_KEY` (service role; `@nuxtjs/supabase` v2 name, replaces deprecated `SUPABASE_SERVICE_KEY`) | server only |
 | `NUXT_PUBLIC_VAPID_PUBLIC_KEY` (public), `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT` | web push (Phase 5). Generate the pair with `npx web-push generate-vapid-keys`; subject = the app URL. Private key server only. Changing the pair invalidates every device subscription (users turn notifications on again) |
 | `NUXT_CRON_SECRET` | server only (Phase 5); the same value is stored in Supabase Vault as `cron_secret` for the pg_net job |

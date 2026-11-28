@@ -17,7 +17,7 @@ interface TestEnv {
 
 let cachedEnv: TestEnv | undefined;
 
-/** SUPABASE_URL / SUPABASE_KEY / SUPABASE_SECRET_KEY from the environment or .env, else from `supabase status`. */
+/** SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY / SUPABASE_SECRET_KEY from the environment or .env, else from `supabase status`. */
 export function getEnv(): TestEnv {
 	if (cachedEnv) {
 		return cachedEnv;
@@ -25,9 +25,9 @@ export function getEnv(): TestEnv {
 	if (existsSync('.env')) {
 		process.loadEnvFile('.env');
 	}
-	const { SUPABASE_URL, SUPABASE_KEY, SUPABASE_SECRET_KEY } = process.env;
-	if (SUPABASE_URL && SUPABASE_KEY && SUPABASE_SECRET_KEY) {
-		cachedEnv = { url: SUPABASE_URL, publishableKey: SUPABASE_KEY, secretKey: SUPABASE_SECRET_KEY };
+	const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY } = process.env;
+	if (SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY && SUPABASE_SECRET_KEY) {
+		cachedEnv = { url: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY, secretKey: SUPABASE_SECRET_KEY };
 		return cachedEnv;
 	}
 	let out: string;

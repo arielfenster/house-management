@@ -27,9 +27,9 @@ if (existsSync('.env')) {
 }
 const url = process.env.SUPABASE_URL ?? ''
 const secretKey = process.env.SUPABASE_SECRET_KEY ?? ''
-const publishableKey = process.env.SUPABASE_KEY ?? ''
+const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? ''
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url) || !secretKey || !publishableKey) {
-  console.error('Refusing to run: SUPABASE_URL must be the local stack (http://127.0.0.1:54321), with SUPABASE_KEY and SUPABASE_SECRET_KEY set.')
+  console.error('Refusing to run: SUPABASE_URL must be the local stack (http://127.0.0.1:54321), with SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY set.')
   process.exit(1)
 }
 
