@@ -92,11 +92,12 @@ test('add, show, spend, update and use up gift cards; the other member sees them
 
     // The form adapts: account cards have no code/PIN.
     sheet = await openAddSheet(page)
-    await sheet.getByLabel('Type').selectOption('account')
+    await sheet.getByRole('radio', { name: /^Account/ }).check()
+    await expect(sheet.getByText('Already added to a store account or app')).toBeVisible()
     await expect(sheet.getByLabel('Code (optional)')).toHaveCount(0)
     await expect(sheet.getByText('Don\'t store your account password.')).toBeVisible()
     // A barcode card with an image, expiring soon.
-    await sheet.getByLabel('Type').selectOption('barcode')
+    await sheet.getByRole('radio', { name: /^Barcode \/ QR/ }).check()
     await expect(sheet.getByText('Barcode image')).toBeVisible()
     await sheet.getByLabel('Merchant').fill('IKEA')
     await sheet.locator('input[type=file]:not([capture])').setInputFiles({ name: 'ikea voucher.png', mimeType: 'image/png', buffer: PNG })

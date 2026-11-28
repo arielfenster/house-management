@@ -22,6 +22,15 @@ export const ACCESS_TYPE_LABELS: Record<GiftCardAccessType, string> = {
   other: 'Other',
 }
 
+/** One line per type, shown next to it in the form (features/GIFT-CARDS.md §6): what kind of card it is. */
+export const ACCESS_TYPE_DESCRIPTIONS: Record<GiftCardAccessType, string> = {
+  code: 'You type or read out a code (and maybe a PIN) at checkout or online.',
+  barcode: 'The cashier scans a barcode or QR code from your phone screen.',
+  account: 'Already added to a store account or app; you use it by logging in there.',
+  prepaid: 'A Visa / Mastercard-style card you pay with like a credit card.',
+  other: 'Anything else, e.g. a paper voucher or a coupon booklet.',
+}
+
 /** Short labels for filter chips. */
 export const ACCESS_TYPE_CHIP_LABELS: Record<GiftCardAccessType, string> = {
   code: 'Code',

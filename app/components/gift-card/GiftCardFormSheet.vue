@@ -2,9 +2,7 @@
 import * as v from 'valibot'
 import { KeyRoundIcon } from '@lucide/vue'
 import {
-  ACCESS_TYPE_LABELS,
   DEFAULT_CURRENCY,
-  GIFT_CARD_ACCESS_TYPES,
   GIFT_CARD_ATTACHMENT_ACCEPT,
   GIFT_CARD_CODE_MAX,
   GIFT_CARD_CURRENCIES,
@@ -92,10 +90,7 @@ const showSecretFields = computed(() => fields.value.code || fields.value.pin)
 const existingAttachment = computed(() => (removeExisting.value ? null : editing.value?.attachment ?? null))
 const title = computed(() => (editing.value ? 'Edit gift card' : 'Add a gift card'))
 
-const typeOptions = GIFT_CARD_ACCESS_TYPES.map(type => ({
-  value: type,
-  label: ACCESS_TYPE_LABELS[type],
-}))
+
 const currencyOptions = GIFT_CARD_CURRENCIES.map(currency => ({
   value: currency,
   label: currency,
@@ -241,7 +236,7 @@ async function submit() {
       <!-- capture: opens the rear camera on phones; desktop browsers fall back to a file picker. -->
       <input ref="cameraInput" type="file" class="hidden" accept="image/*" capture="environment" @change="onPicked">
 
-      <FormSelect id="gift-card-type" v-model="values.accessType" label="Type" :options="typeOptions" />
+      <GiftCardTypePicker v-model="values.accessType" />
 
       <FormField
         id="gift-card-merchant"
