@@ -23,6 +23,15 @@ export default defineNuxtConfig({
   runtimeConfig: {
     // Server only (D27): AES-256-GCM key for gift-card codes/PINs, set by NUXT_GIFT_CARD_SECRET_KEY at runtime.
     giftCardSecretKey: '',
+    // Server only (Phase 5): web push signing key (NUXT_VAPID_PRIVATE_KEY), its contact URL (NUXT_VAPID_SUBJECT) and
+    // the shared secret the pg_cron job sends to /api/cron/reminders (NUXT_CRON_SECRET).
+    vapidPrivateKey: '',
+    vapidSubject: '',
+    cronSecret: '',
+    public: {
+      // Browser-safe half of the VAPID key pair, used to subscribe (NUXT_PUBLIC_VAPID_PUBLIC_KEY).
+      vapidPublicKey: '',
+    },
   },
   supabase: {
     // Typed client everywhere: useSupabaseClient() / serverSupabaseClient(event) get this Database type.
@@ -32,7 +41,7 @@ export default defineNuxtConfig({
     redirect: false,
   },
   pwa: {
-    // Our own service worker (push handlers come in Phase 4). @vite-pwa/nuxt v2 rejects `injectManifest` with a
+    // Our own service worker (push handlers: Phase 5, NOTIF-002). @vite-pwa/nuxt v2 rejects `injectManifest` with a
     // TypeScript SW and points to `buildSW`: it bundles service-worker/sw.ts and injects the precache list (D20).
     strategies: 'buildSW',
     buildSW: {

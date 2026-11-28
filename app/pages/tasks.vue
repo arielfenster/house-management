@@ -103,6 +103,25 @@ function openTask(task: TaskListItem) {
   sheetOpen.value = true
 }
 
+// Deep link `?task=<id>` (a tapped reminder notification, NOTIF-002): open that task once the list has it, then
+// drop the parameter so closing the sheet or reloading does not reopen it.
+const route = useRoute()
+const router = useRouter()
+watch([() => route.query.task, tasks], ([taskId]) => {
+  if (typeof taskId !== 'string') {
+    return
+  }
+  const task = tasks.value.find(t => t.id === taskId)
+  if (!task && pending.value) {
+    return
+  }
+  const { task: _task, ...rest } = route.query
+  void router.replace({ query: rest })
+  if (task) {
+    openTask(task)
+  }
+}, { immediate: true })
+
 async function onListsChanged() {
   await refresh()
   if (completedLoaded.value) {
