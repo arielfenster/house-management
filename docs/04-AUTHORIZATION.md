@@ -40,6 +40,7 @@ Private-task **UI** is deferred (D15), but the policies below are implemented an
 
 ## Storage
 Private bucket `household-files`; object path `{household_id}/{file_id}/{name}`. `storage.objects` policies mirror table rules using `(storage.foldername(name))[1]::uuid` and `is_member`. Bucket enforces `file_size_limit` and `allowed_mime_types`. Access to content only through short-lived signed URLs (created as the user, so policies apply). Upload: client uploads directly to storage (policy-checked), then inserts metadata; a failed metadata insert triggers best-effort object removal. Delete: server route removes the object then the row.
+Implemented in FILES-002 (`supabase/migrations/*_files_storage.sql`): bucket limit 15 MB, MIME allow-list as in features/FILES.md §9; policies on `storage.objects` for select/insert/delete use `private.storage_household_id(name)` (returns the household uuid only for a `{uuid}/{uuid}/{name}` path, else null, so malformed paths are denied rather than raising a cast error). There is **no update policy**: objects are never overwritten or moved (no upsert).
 
 ## Server-route guidelines
 - Use `serverSupabaseClient(event)` (user context) by default. `serverSupabaseServiceRole` only in: `/api/cron/reminders` (authenticated by shared secret header compared in constant time) and nowhere else without an entry in 07-DECISIONS.md.
