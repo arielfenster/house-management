@@ -3,12 +3,24 @@ import { FolderOpenIcon, PlusIcon, SearchIcon, XIcon } from '@lucide/vue'
 import { DEFAULT_GROUP_LABEL, filterFiles, type GroupFilter } from '#shared/files'
 
 // Files (features/FILES.md): "Add file" (header on desktop, floating button on phones) opens the upload sheet
-// (FILES-004); search on description + filename and group chips (FILES-005); newest first.
+// (FILES-004); search on description + filename and group chips (FILES-005); newest first; image thumbnails and
+// tap → preview (FILES-006).
 // The household's files are all loaded (small list), so searching and filtering happen in the browser, instantly.
 const { files, pending, error, refresh, upload } = useFiles()
 const { values: groups } = useTaskList('file_groups', { reservedName: DEFAULT_GROUP_LABEL })
 
+const { thumbnailOf } = useFileThumbnails(files)
+
 const uploadOpen = ref(false)
+const previewOpen = ref(false)
+const previewId = ref<string | null>(null)
+// Looked up by id so the sheet follows edits and closes if the file disappears (deleted by the other member).
+const previewFile = computed(() => files.value.find(f => f.id === previewId.value) ?? null)
+
+function openPreview(id: string) {
+  previewId.value = id
+  previewOpen.value = true
+}
 const query = ref('')
 const groupFilter = ref<GroupFilter>({ kind: 'all' })
 
@@ -140,8 +152,16 @@ const loading = computed(() => pending.value && !files.value.length)
     </EmptyState>
 
     <ul v-else aria-label="Files" class="overflow-hidden rounded-lg border border-foreground/20 bg-card shadow-xs">
-      <FileRow v-for="file in visibleFiles" :key="file.id" :file="file" />
+      <FileRow
+        v-for="file in visibleFiles"
+        :key="file.id"
+        :file="file"
+        :thumbnail="thumbnailOf(file)"
+        @open="openPreview(file.id)"
+      />
     </ul>
+
+    <FilePreviewSheet v-model:open="previewOpen" :file="previewFile" />
 
     <FileUploadSheet v-model:open="uploadOpen" :upload="upload" @groups-changed="refresh()" />
 

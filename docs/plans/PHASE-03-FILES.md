@@ -17,7 +17,7 @@ Phase 0 done; `CreatableSelect`/`ResponsiveSheet` from Phase 1 (or built here if
 - [x] FILES-003: RLS + storage policy tests (member, other household, anon)
 - [x] FILES-004: Upload flow (file picker + camera capture, description, creatable group, progress, orphan cleanup)
 - [x] FILES-005: List with search (description/filename) and group filter
-- [ ] FILES-006: Preview via signed URL (image/PDF/download fallback)
+- [x] FILES-006: Preview via signed URL (image/PDF/download fallback)
 - [ ] FILES-007: Edit description/group; group rename/delete
 - [ ] FILES-008: Delete route (object then row) + failure handling
 - [ ] FILES-009: Playwright e2e + manual phone camera test
