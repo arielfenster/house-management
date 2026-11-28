@@ -1,6 +1,7 @@
 import { useEventListener } from '@vueuse/core'
+import { toast } from 'vue-sonner'
 import { localToday } from '#shared/recurrence'
-import { attachmentPathFor, type GiftCardAccessType } from '#shared/gift-cards'
+import { attachmentPathFor, formatMoney, toMinor, type GiftCardAccessType } from '#shared/gift-cards'
 import { API_ROUTES } from '#shared/routes'
 import {
   giftCardErrorMessage,
@@ -102,6 +103,8 @@ export interface SaveGiftCardResult {
   id: string | null
 }
 
+const UNDO_TOAST_MS = 8000
+
 /** Error code from a failed $fetch to our API (statusMessage carries the stable code). */
 export function apiErrorCode(error: unknown): string | undefined {
   const e = error as { data?: { statusMessage?: string }, statusMessage?: string } | null
@@ -142,10 +145,37 @@ export function useGiftCards() {
     },
   )
 
+  // Deletes (manual, used up by spending, balance set to 0) wait for the undo window; their rows stay hidden
+  // meanwhile, even across refreshes (same pattern as file delete, FILES-008).
+  const pendingDeletes = new Map<string, { timer: ReturnType<typeof setTimeout>, run: () => Promise<void> }>()
+  const hiddenIds = ref(new Set<string>())
+  const cards = computed(() => data.value.filter(c => !hiddenIds.value.has(c.id)))
+
+  function hideCard(id: string) {
+    hiddenIds.value = new Set([...hiddenIds.value, id])
+  }
+
+  function unhide(id: string) {
+    const next = new Set(hiddenIds.value)
+    next.delete(id)
+    hiddenIds.value = next
+  }
+
+  function flushDeletes() {
+    for (const [id, pending] of pendingDeletes) {
+      clearTimeout(pending.timer)
+      pendingDeletes.delete(id)
+      void pending.run()
+    }
+  }
+
   if (import.meta.client) {
     useEventListener(document, 'visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         void refresh()
+      } else {
+        // Leaving the app ends the undo window: send now rather than risk the request never being sent.
+        flushDeletes()
       }
     })
   }
@@ -288,14 +318,181 @@ export function useGiftCards() {
     }
   }
 
+  /** Hides the card now and runs `run` when the undo toast ends (or the app is backgrounded). */
+  function deleteWithUndo(card: GiftCardItem, message: string, run: () => Promise<void>) {
+    hideCard(card.id)
+    const wrapped = async () => {
+      pendingDeletes.delete(card.id)
+      await run()
+      unhide(card.id)
+    }
+    pendingDeletes.set(card.id, {
+      timer: setTimeout(() => void wrapped(), UNDO_TOAST_MS),
+      run: wrapped,
+    })
+    toast(message, {
+      duration: UNDO_TOAST_MS,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          const pending = pendingDeletes.get(card.id)
+          if (pending) {
+            clearTimeout(pending.timer)
+            pendingDeletes.delete(card.id)
+          }
+          unhide(card.id)
+        },
+      },
+    })
+  }
+
+  /** DELETE /api/gift-cards/:id (row, then attachment). */
+  async function sendDelete(card: GiftCardItem) {
+    try {
+      await $fetch(API_ROUTES.giftCard(card.id), { method: 'DELETE' })
+      replace(card.id, null)
+    } catch (err) {
+      const code = apiErrorCode(err)
+      if (code === 'gift_card_not_found') {
+        replace(card.id, null)
+        return
+      }
+      toast.error(giftCardErrorMessage(code ?? 'delete_failed'))
+    }
+  }
+
+  /** Manual delete, with undo (GIFT-009). */
+  function deleteCard(card: GiftCardItem) {
+    deleteWithUndo(card, `Deleted “${card.merchant}”`, () => sendDelete(card))
+  }
+
+  /** Balance updated to 0 = used up (D29): delete with undo. */
+  function useUpCard(card: GiftCardItem) {
+    deleteWithUndo(card, `“${card.merchant}” used up and deleted`, () => sendDelete(card))
+  }
+
+  /** POST /api/gift-cards/:id/spend → the remaining balance, or an error message. */
+  async function sendSpend(card: GiftCardItem, amountMinor: number): Promise<{ remaining: number, deleted: boolean } | { error: string, code?: string }> {
+    try {
+      return await $fetch<{ remaining: number, deleted: boolean }>(API_ROUTES.giftCardSpend(card.id), {
+        method: 'POST',
+        body: { amount: (amountMinor / 100).toFixed(2) },
+      })
+    } catch (err) {
+      const code = apiErrorCode(err)
+      return {
+        error: giftCardErrorMessage(code),
+        code,
+      }
+    }
+  }
+
+  /**
+   * Record spending (GIFT-009, D28). The exact balance uses the card up: it is hidden at once and the request is
+   * sent when the undo window ends. Otherwise the spend is sent now and Undo restores the previous balance, but
+   * only if nobody changed it since (conditional update). Resolves to an error message, or null.
+   */
+  async function spendCard(card: GiftCardItem, amountMinor: number): Promise<string | null> {
+    const balanceMinor = card.currentBalance === null ? null : toMinor(card.currentBalance)
+    if (balanceMinor !== null && amountMinor === balanceMinor) {
+      deleteWithUndo(card, `${formatMoney(amountMinor, card.currency)} spent · “${card.merchant}” used up and deleted`, async () => {
+        const result = await sendSpend(card, amountMinor)
+        if ('error' in result) {
+          if (result.code === 'gift_card_not_found') {
+            replace(card.id, null)
+            return
+          }
+          toast.error(result.error)
+          await refresh()
+          return
+        }
+        if (result.deleted) {
+          replace(card.id, null)
+        } else {
+          // Someone topped it up meanwhile: the spend still applied.
+          await refresh()
+        }
+      })
+      return null
+    }
+
+    const result = await sendSpend(card, amountMinor)
+    if ('error' in result) {
+      await refresh()
+      return result.error
+    }
+    if (result.deleted) {
+      replace(card.id, null)
+      toast(`${formatMoney(amountMinor, card.currency)} spent · “${card.merchant}” used up and deleted`)
+      return null
+    }
+    const previous = card.currentBalance
+    replace(card.id, {
+      ...card,
+      currentBalance: result.remaining,
+      balanceUpdatedAt: new Date().toISOString(),
+    })
+    toast(`${formatMoney(amountMinor, card.currency)} spent · ${formatMoney(toMinor(result.remaining), card.currency)} left`, {
+      duration: UNDO_TOAST_MS,
+      action: {
+        label: 'Undo',
+        onClick: () => void undoSpend(card.id, result.remaining, previous),
+      },
+    })
+    return null
+  }
+
+  async function undoSpend(id: string, expected: number, previous: number | null) {
+    const { data: rows, error: undoError } = await supabase
+      .from('gift_cards')
+      .update({ current_balance: previous })
+      .eq('id', id)
+      .eq('current_balance', expected)
+      .select(GIFT_CARD_COLUMNS)
+    const row = rows?.[0]
+    if (undoError || !row) {
+      toast.error('The balance changed meanwhile, so the spend was not undone.')
+      await refresh()
+      return
+    }
+    replace(row.id, toGiftCardItem(row))
+  }
+
+  /**
+   * Update balance (GIFT-009): replace it with the latest known value (null = unknown). 0 means used up and
+   * deletes the card with undo (D29). Resolves to an error message, or null.
+   */
+  async function setBalance(card: GiftCardItem, balanceMinor: number | null): Promise<string | null> {
+    if (balanceMinor === 0) {
+      useUpCard(card)
+      return null
+    }
+    const { data: row, error: updateError } = await supabase
+      .from('gift_cards')
+      .update({ current_balance: balanceMinor === null ? null : balanceMinor / 100 })
+      .eq('id', card.id)
+      .select(GIFT_CARD_COLUMNS)
+      .maybeSingle()
+    if (updateError || !row) {
+      await refresh()
+      return updateError ? 'Could not save the balance. Please try again.' : giftCardErrorMessage('gift_card_not_found')
+    }
+    replace(row.id, toGiftCardItem(row))
+    return null
+  }
+
   return {
-    data,
+    data: cards,
     pending,
     error,
     refresh,
     householdId,
     today,
     replace,
+    spendCard,
+    setBalance,
+    deleteCard,
+    useUpCard,
     createCard,
     updateCard,
     fetchSecrets,

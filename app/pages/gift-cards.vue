@@ -19,11 +19,25 @@ import {
   type GiftCardSort,
   type GiftCardStatusFilter,
 } from '#shared/gift-cards'
+import type { GiftCardItem } from '~/composables/use-gift-cards'
 
 // Gift cards (features/GIFT-CARDS.md): summary line, search (merchant, custom name, instructions), filter chips
 // (type; status; currency when more than one), sort (expiry / merchant). Filters live in the URL query so they
 // survive reload and back. All cards are loaded; filtering happens in the browser (shared/gift-cards.ts).
-const { data: cards, pending, error, refresh, today, createCard, updateCard, fetchSecrets } = useGiftCards()
+const {
+  data: cards,
+  pending,
+  error,
+  refresh,
+  today,
+  createCard,
+  updateCard,
+  fetchSecrets,
+  spendCard,
+  setBalance,
+  deleteCard,
+  useUpCard,
+} = useGiftCards()
 
 const route = useRoute()
 const router = useRouter()
@@ -87,10 +101,64 @@ function openCreate() {
   formOpen.value = true
 }
 
-const openCardId = ref<string | null>(null)
+// Detail sheet (GIFT-008), deep-linkable as ?card=<id>. Looked up by id so it follows edits and closes when the
+// card disappears (deleted or used up, here or by the other member).
+const detailOpen = ref(false)
+const detailId = ref<string | null>(typeof route.query.card === 'string' ? route.query.card : null)
+const detailCard = computed(() => cards.value.find(c => c.id === detailId.value) ?? null)
 
 function openCard(id: string) {
-  openCardId.value = id
+  detailId.value = id
+  detailOpen.value = true
+}
+
+onMounted(() => {
+  if (detailId.value) {
+    detailOpen.value = true
+  }
+})
+
+watch(detailOpen, (isOpen) => {
+  const { card: _card, ...rest } = route.query
+  void router.replace({ query: isOpen && detailId.value ? { ...rest, card: detailId.value } : rest })
+})
+
+watch(detailCard, (card) => {
+  if (!card && !pending.value) {
+    detailOpen.value = false
+    amountOpen.value = false
+  }
+})
+
+function editFromDetail() {
+  detailOpen.value = false
+  formCardId.value = detailId.value
+  formOpen.value = true
+}
+
+// Spend / update balance (GIFT-009)
+const amountOpen = ref(false)
+const amountMode = ref<'spend' | 'balance'>('spend')
+
+function openAmount(mode: 'spend' | 'balance') {
+  amountMode.value = mode
+  detailOpen.value = false
+  amountOpen.value = true
+}
+
+async function submitAmount(card: GiftCardItem, amountMinor: number | null): Promise<string | null> {
+  if (amountMode.value === 'spend') {
+    return amountMinor === null ? 'Enter an amount.' : spendCard(card, amountMinor)
+  }
+  return setBalance(card, amountMinor)
+}
+
+function deleteFromDetail() {
+  const card = detailCard.value
+  if (card) {
+    detailOpen.value = false
+    deleteCard(card)
+  }
 }
 
 const loading = computed(() => pending.value && !cards.value.length)
@@ -279,7 +347,21 @@ const loading = computed(() => pending.value && !cards.value.length)
       :update="updateCard"
       :fetch-secrets="fetchSecrets"
       :find-card="findCard"
+      @used-up="useUpCard"
     />
+
+    <GiftCardDetailSheet
+      v-model:open="detailOpen"
+      :card="detailCard"
+      :today="today"
+      :fetch-secrets="fetchSecrets"
+      @edit="editFromDetail"
+      @spend="openAmount('spend')"
+      @update-balance="openAmount('balance')"
+      @delete="deleteFromDetail"
+    />
+
+    <GiftCardAmountSheet v-model:open="amountOpen" :mode="amountMode" :card="detailCard" :submit="submitAmount" />
 
     <!-- Phones: floating "Add card" button, bottom right just above the nav bar. -->
     <Button
