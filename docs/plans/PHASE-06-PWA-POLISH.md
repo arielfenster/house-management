@@ -1,6 +1,6 @@
 # Phase 6: PWA and Polish
 
-Status: Not Started
+Status: In Progress
 
 ## Goal
 Smooth, installable everyday mobile experience.
@@ -12,19 +12,19 @@ Phases 0–5.
 Polished PWA, consistent states, accessibility pass, e2e coverage, optional offline.
 
 ## Implementation
-- [ ] PWA-001: Finalize manifest, icons (maskable), install prompt guidance, theme colours
+- [x] PWA-001: Finalize manifest, icons (maskable), install prompt guidance, theme colours (D35)
 - [ ] PWA-002: Safe SW caching (app shell only; never API/Supabase responses); update flow
 - [ ] PWA-003: Loading skeletons, empty states, error states across the five pages
-- [ ] PWA-004: Accessibility review (keyboard, focus, labels, contrast) and fixes
-- [ ] PWA-005: Mobile performance review (bundle size, LCP, list rendering)
+- [ ] ~~PWA-004: Accessibility review (keyboard, focus, labels, contrast) and fixes~~ — skipped (user decision, D34)
+- [ ] ~~PWA-005: Mobile performance review (bundle size, LCP, list rendering)~~ — skipped (user decision, D34)
 - [ ] PWA-006: Critical-path Playwright suite (auth, task complete, shopping add, file upload, gift card show + spend)
-- [ ] PWA-007 (optional): Offline shopping reads/writes with queue + conflict policy — only if justified
-- [ ] PWA-008 (optional): Offline task completion — only if justified
+- [ ] PWA-007: Offline shopping reads/writes with queue + conflict policy (in scope, D34)
+- [ ] PWA-008: Offline task completion (in scope, D34)
 
 ## Acceptance Criteria
 - [ ] App installable on Android and iOS
 - [ ] Core mobile workflows smooth
-- [ ] No major accessibility problems
+- [ ] ~~No major accessibility problems~~ — not reviewed (PWA-004 skipped, D34)
 - [ ] Any offline feature shipped works reliably
 - [ ] Critical e2e workflows pass
 

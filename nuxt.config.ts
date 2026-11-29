@@ -12,6 +12,21 @@ export default defineNuxtConfig({
     head: {
       // viewport-fit=cover makes env(safe-area-inset-*) non-zero (bottom bar above the iPhone home indicator).
       viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
+      // iOS home-screen app (PWA-001): short name under the icon, standalone window, light status bar.
+      meta: [
+        {
+          name: 'apple-mobile-web-app-title',
+          content: 'House',
+        },
+        {
+          name: 'mobile-web-app-capable',
+          content: 'yes',
+        },
+        {
+          name: 'apple-mobile-web-app-status-bar-style',
+          content: 'default',
+        },
+      ],
     },
   },
   modules: ['@nuxt/eslint', 'shadcn-nuxt', '@nuxtjs/supabase', '@vite-pwa/nuxt'],
@@ -55,7 +70,10 @@ export default defineNuxtConfig({
     manifest: {
       name: 'House Management',
       short_name: 'House',
-      description: 'Tasks, files and shopping for your household.',
+      // Stable app identity (PWA-001): start_url may change without the installed app being seen as a new one.
+      id: ROUTES.home,
+      description: 'Tasks, files, shopping and gift cards for your household.',
+      categories: ['productivity', 'lifestyle'],
       lang: 'en',
       dir: 'ltr',
       start_url: APP_HOME,
@@ -64,6 +82,33 @@ export default defineNuxtConfig({
       orientation: 'portrait',
       theme_color: THEME_COLOR,
       background_color: '#ffffff',
+      // Long-press the home-screen icon (Android) / right-click the dock icon (desktop) to jump straight in.
+      shortcuts: [
+        {
+          name: 'Shopping list',
+          short_name: 'Shopping',
+          url: ROUTES.shopping,
+          icons: [
+            {
+              src: '/pwa-192x192.png',
+              sizes: '192x192',
+              type: 'image/png',
+            },
+          ],
+        },
+        {
+          name: 'Tasks',
+          short_name: 'Tasks',
+          url: ROUTES.tasks,
+          icons: [
+            {
+              src: '/pwa-192x192.png',
+              sizes: '192x192',
+              type: 'image/png',
+            },
+          ],
+        },
+      ],
     },
     // Also run the SW (and serve the manifest) under `nuxt dev`.
     devOptions: {

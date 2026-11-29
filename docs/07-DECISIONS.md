@@ -115,5 +115,11 @@ User decision 2026-11-28. Plans renamed: `PHASE-04-GIFT-CARDS.md` (new), `PHASE-
 ### D33 — One-time tasks with a due date are reminded too, by default
 User decision 2026-11-29 (NOTIF-012). Alternatives: opt-in per task (reminder only when a timing is picked in the form). Rationale: same rule as repeating tasks, nothing to remember to switch on; quick-added tasks have no date, so they stay quiet. Consequences: the job reads open tasks (`completed_at is null`) of both kinds; no migration (`tasks.remind_days_before` and the `reminder_log` key already fit). A per-task "Don't remind me" option is not built (would need a schema change).
 
+### D34 — Phase 6 scope: offline in, accessibility and performance reviews out
+User decision 2026-11-29. PWA-004 (accessibility review) and PWA-005 (mobile performance review) are skipped; the optional offline tasks PWA-007 (shopping) and PWA-008 (task completion) are in. The baseline accessibility rules in 05-UI-UX-GUIDELINES.md still apply to new UI.
+
+### D35 — Install guidance lives in the account sheet, not a popup (PWA-001)
+The browser's `beforeinstallprompt` is caught at startup (its mini-infobar suppressed) and offered as an **Install** button in the account sheet; iPhone/iPad (no prompt) get Share → Add to Home Screen instructions; other browsers are pointed to the browser menu; the section is hidden in the installed app. Alternatives: an automatic banner/popup on first visit (interrupts the main flows; rejected for speed-first UI). Manifest gains a stable `id`, categories and Shopping/Tasks shortcuts; head gains the iOS home-screen title and status-bar meta. Icons stay as in D20 (maskable on the primary colour).
+
 ## Still open
 - None.

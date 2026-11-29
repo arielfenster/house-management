@@ -10,17 +10,6 @@ import { API_ROUTES } from '#shared/routes'
  */
 export type PushStatus = 'checking' | 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on'
 
-function isIos(): boolean {
-  const ua = navigator.userAgent
-  // iPadOS reports itself as a Mac with touch.
-  return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1)
-}
-
-function isStandalone(): boolean {
-  return window.matchMedia('(display-mode: standalone)').matches
-    || (navigator as Navigator & { standalone?: boolean }).standalone === true
-}
-
 /** VAPID public key (base64url) → the bytes PushManager.subscribe expects. */
 function applicationServerKey(base64url: string): Uint8Array<ArrayBuffer> {
   const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(base64url.length / 4) * 4, '=')
