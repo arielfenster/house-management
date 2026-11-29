@@ -1,13 +1,13 @@
 # Feature: Notifications (`/notifications`)
 
 ## 1. Purpose
-Push reminders before recurring tasks become due, even when the app is closed.
+Push reminders before tasks with a due date (recurring and one-time) become due, even when the app is closed.
 
 ## 2. Scope
-Enable/disable push; register current device; subscription status; default reminder timing (days before + hour); per-task override; list of upcoming reminders; push delivery with click-through to the task. One type: `RECURRING_TASK_UPCOMING`.
+Enable/disable push; register current device; subscription status; default reminder timing (days before + hour); per-task override; list of upcoming reminders; push delivery with click-through to the task. One type: `TASK_UPCOMING` (recurring and dated one-time tasks, NOTIF-012).
 
 ## 3. Out of scope
-Inbox/history UI, analytics, email/SMS, rules engine, other notification types, one-time-task reminders.
+Inbox/history UI, analytics, email/SMS, rules engine, other notification types, turning reminders off for a single task.
 
 ## 4. User stories
 - I enable notifications on my phone and get "Clean AC filters — due in 7 days".
@@ -33,14 +33,14 @@ Hourly job `POST /api/cron/reminders` (secret header). Per recipient/task: remin
 Permission denied/unsupported browser handled gracefully; multiple devices each receive the push; due date edited after reminder sent → new occurrence key allows a new reminder; task completed before reminder time → not eligible; timezone from household; user disables master switch → skipped.
 
 ## 11. Acceptance criteria
-Enable on device; reminders arrive for upcoming recurring tasks with the app closed; per-task timing respected; no duplicates; dead subscriptions cleaned; click opens task.
+Enable on device; reminders arrive for upcoming dated tasks (recurring and one-time) with the app closed; per-task timing respected; no duplicates; dead subscriptions cleaned; click opens task.
 
 ## 12. Verification
 Vitest: eligibility function (timezone/hour/offset cases), dedup (concurrent claims), subscription cleanup with mocked `web-push`. Manual: real-device push (Android Chrome; iOS installed PWA). Playwright: settings UI states.
 
 ## Implementation notes (Phase 5, 2026-11-29)
-- **Page** (`/notifications`): *This device* (on: test + turn off; off: turn on; blocked / iPhone-not-installed / unsupported explained), *When to remind me* (master switch "Remind me about repeating tasks" = `profiles.notifications_enabled`, days before, hour; saved on change), *Upcoming reminders* (next 10 for me, tap opens the task).
-- **Task form:** "Remind me" for repeating tasks only: Default (the profile value) / On the due date / N days before.
-- **Rules** (`shared/reminders.ts`): reminder date = due date − days; sent from the reminder hour on that date until the end of the due date (household timezone), once per (task, user, due date). Message: title = task, body "Due today" / "Due tomorrow" / "Due in N days"; tap opens `/tasks?task=<id>`.
+- **Page** (`/notifications`): *This device* (on: test + turn off; off: turn on; blocked / iPhone-not-installed / unsupported explained), *When to remind me* (master switch "Remind me about tasks" = `profiles.notifications_enabled`, days before, hour; saved on change), *Upcoming reminders* (next 10 for me, tap opens the task).
+- **Task form:** "Remind me" for every task with a due date (repeating, or one-time with a date; NOTIF-012): Default (the profile value) / On the due date / N days before. Hidden, and the override cleared, when a one-time task has no date.
+- **Rules** (`shared/reminders.ts`): open tasks with a due date only (the job skips completed one-time tasks; quick-added tasks are undated, so never reminded); reminder date = due date − days; sent from the reminder hour on that date until the end of the due date (household timezone), once per (task, user, due date). Message: title = task, body "Due today" / "Due tomorrow" / "Due in N days"; tap opens `/tasks?task=<id>`.
 - **Job:** pg_cron at minute 0 → pg_net POST `/api/cron/reminders` (`x-cron-secret`) → `server/utils/reminders.ts` (service role): claim `reminder_log` row, then push to every device of the user; 404/410 deletes the subscription, other errors set `last_error_at` and log `failed`.
 - **Env:** `NUXT_VAPID_PUBLIC_KEY` (served by `GET /api/push/public-key`), `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT`, `NUXT_CRON_SECRET`, `SUPABASE_SECRET_KEY` (cron route); Vault `reminders_url`, `cron_secret` (08 "Reminder job").

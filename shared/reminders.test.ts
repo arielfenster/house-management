@@ -19,7 +19,6 @@ function task(fields: Partial<ReminderTask> = {}): ReminderTask {
   return {
     id: 't1',
     title: 'Clean AC filters',
-    kind: 'recurring',
     dueDate: '2026-12-10',
     remindDaysBefore: null,
     visibility: 'shared',
@@ -42,8 +41,7 @@ describe('recipients', () => {
     expect(reminderRecipients(task({ visibility: 'private', createdBy: 'gone' }), [ARIEL, NOA])).toEqual([])
   })
 
-  it('one-time and undated tasks are never reminded', () => {
-    expect(reminderRecipients(task({ kind: 'one_time' }), [ARIEL])).toEqual([])
+  it('undated tasks are never reminded', () => {
     expect(reminderRecipients(task({ dueDate: null }), [ARIEL])).toEqual([])
   })
 })
@@ -73,7 +71,7 @@ describe('isReminderDue', () => {
 
 describe('dueReminders', () => {
   it('lists each due (task, user) with days until due', () => {
-    const tasks = [task({ id: 'a', dueDate: '2026-12-10' }), task({ id: 'b', dueDate: '2026-12-20' }), task({ id: 'c', kind: 'one_time' })]
+    const tasks = [task({ id: 'a', dueDate: '2026-12-10' }), task({ id: 'b', dueDate: '2026-12-20' }), task({ id: 'c', dueDate: null })]
     expect(dueReminders(tasks, [ARIEL, NOA], '2026-12-09', 21)).toEqual([
       { taskId: 'a', userId: 'ariel', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1 },
       { taskId: 'a', userId: 'noa', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1 },

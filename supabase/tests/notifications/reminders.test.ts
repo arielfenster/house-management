@@ -99,6 +99,15 @@ describe('processReminders', () => {
     expect(new Set(shared.sent.map(s => `${s.endpoint} ${s.payload.tag}`)).size).toBe(4)
   })
 
+  it('reminds about an open one-time task with a due date (NOTIF-012)', async () => {
+    const taskId = await createTask(w.a1, w.householdA, { kind: 'one_time', title: 'Call the plumber', due_date: isoDate(1), assigned_to: w.a1.id })
+    const result = fakeSender()
+    await run(result.sender)
+    expect(result.sent.map(s => s.endpoint)).toEqual([a1Endpoint])
+    expect(result.sent[0]!.payload).toMatchObject({ title: 'Call the plumber', body: 'Due tomorrow' })
+    expect(await logStatus(taskId, w.a1.id)).toBe('sent')
+  })
+
   it('a new due date is a new occurrence and reminds again', async () => {
     const taskId = await repeating()
     await run(fakeSender().sender)
@@ -109,9 +118,10 @@ describe('processReminders', () => {
     expect(again.sent[0]!.payload.body).toBe('Due today')
   })
 
-  it('assignee only; members with reminders off, one-time, overdue and not-yet-due tasks are skipped', async () => {
+  it('assignee only; members with reminders off, completed one-time, overdue and not-yet-due tasks are skipped', async () => {
     const assigned = await repeating({ assigned_to: w.a2.id })
-    await createTask(w.a1, w.householdA, { kind: 'one_time', due_date: isoDate(1) })
+    const done = await createTask(w.a1, w.householdA, { kind: 'one_time', due_date: isoDate(1) })
+    await adminClient().from('tasks').update({ completed_at: new Date().toISOString() }).eq('id', done)
     await repeating({ due_date: isoDate(-1) })
     await repeating({ due_date: isoDate(5) })
     const result = fakeSender()

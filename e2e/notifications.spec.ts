@@ -3,7 +3,7 @@ import { ROUTES } from '../shared/routes'
 import { signUpWithHousehold, waitForHydration } from './support/session'
 import { deleteUser, newUser } from './support/users'
 
-// NOTIF-004/005/009: the Notifications page (device section, defaults saved on change, upcoming reminders) and the
+// NOTIF-004/005/009/012: the Notifications page (device section, defaults saved on change, upcoming reminders) and the
 // per-task "Remind me" override. A real push subscription needs a push service and a real device (NOTIF-010), so
 // the device section is checked in its "off" state only.
 
@@ -58,6 +58,23 @@ test('reminder defaults, upcoming reminders and the per-task override', async ({
     await waitForHydration(page)
     await page.getByRole('list', { name: 'Tasks' }).getByRole('button', { name: /Clean AC filters/ }).first().click()
     await expect(page.getByRole('dialog', { name: 'Edit task' }).getByLabel('Remind me')).toHaveValue('7')
+    await page.keyboard.press('Escape')
+
+    // One-time tasks (NOTIF-012): "Remind me" appears once a due date is set and the task joins the upcoming list.
+    await page.getByRole('button', { name: 'New task' }).click()
+    sheet = page.getByRole('dialog', { name: 'New task' })
+    await sheet.getByLabel('Title').fill('Call the plumber')
+    await expect(sheet.getByLabel('Remind me')).toBeHidden()
+    await sheet.getByRole('button', { name: 'Tomorrow' }).click()
+    await expect(sheet.getByLabel('Remind me')).toBeVisible()
+    await sheet.getByRole('button', { name: 'No date' }).click()
+    await expect(sheet.getByLabel('Remind me')).toBeHidden()
+    await sheet.getByRole('button', { name: 'Tomorrow' }).click()
+    await sheet.getByRole('button', { name: 'Add task' }).click()
+    await expect(sheet).toBeHidden()
+    await page.goto(ROUTES.notifications)
+    await waitForHydration(page)
+    await expect(page.getByRole('list', { name: 'Upcoming reminders' }).getByRole('listitem').filter({ hasText: 'Call the plumber' })).toBeVisible()
   } finally {
     await deleteUser(user.email)
   }

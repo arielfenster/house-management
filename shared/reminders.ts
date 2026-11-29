@@ -2,7 +2,8 @@
  * Reminder rules (features/NOTIFICATIONS.md §9, docs/02-ARCHITECTURE.md "Notification processing", D6), shared by the
  * hourly job (server/utils/reminders.ts) and the upcoming-reminders list on /notifications. Pure functions.
  *
- * A recurring task with a due date reminds each recipient once per occurrence (task, user, due date):
+ * An open task with a due date (one-time or recurring) reminds each recipient once per occurrence (task, user, due
+ * date):
  *   remind date = due date − (task.remind_days_before ?? the user's reminder_days_before)
  *   due when, in the household timezone, today > remind date, or today = remind date and the hour ≥ reminder_hour,
  *   and today ≤ due date (an overdue task is not reminded any more).
@@ -37,7 +38,7 @@ export function localHour(timeZone: string, now: Date = new Date()): number {
 export interface ReminderTask {
   id: string
   title: string
-  kind: 'one_time' | 'recurring'
+  /** Open tasks only: callers leave completed one-time tasks out. */
   dueDate: string | null
   /** Per-task override; null = the recipient's default. */
   remindDaysBefore: number | null
@@ -53,9 +54,9 @@ export interface ReminderMember {
   notificationsEnabled: boolean
 }
 
-/** Who gets reminded about this task (members of its household, notifications on). Only recurring tasks with a date. */
+/** Who gets reminded about this task (members of its household, notifications on). Only tasks with a date. */
 export function reminderRecipients(task: ReminderTask, members: readonly ReminderMember[]): ReminderMember[] {
-  if (task.kind !== 'recurring' || !task.dueDate) {
+  if (!task.dueDate) {
     return []
   }
   let recipients: ReminderMember[]
@@ -141,7 +142,7 @@ export interface UpcomingReminder {
 }
 
 /**
- * The next reminders for one user (the /notifications list, NOTIF-009): their recurring tasks whose reminder is
+ * The next reminders for one user (the /notifications list, NOTIF-009): their open dated tasks whose reminder is
  * today or later and whose due date has not passed, soonest first.
  */
 export function upcomingReminders(tasks: readonly ReminderTask[], me: ReminderMember, today: string, limit = 10): UpcomingReminder[] {

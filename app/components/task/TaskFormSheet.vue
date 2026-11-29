@@ -293,8 +293,8 @@ function remove() {
 
       <FormSelect id="task-assignee" v-model="form.assignedTo" label="Assigned to" :options="assigneeOptions" :error="errors.assignedTo" />
 
-      <!-- Repeating tasks only (NOTIF-005): when to send the reminder; "Default" follows the Notifications page. -->
-      <FormSelect v-if="recurring" id="task-remind" v-model="form.remindDaysBefore" label="Remind me" :options="remindOptions" :error="errors.remindDaysBefore" />
+      <!-- Tasks with a due date (NOTIF-005, NOTIF-012): when to send the reminder; "Default" follows the Notifications page. -->
+      <FormSelect v-if="form.dueDate" id="task-remind" v-model="form.remindDaysBefore" label="Remind me" :options="remindOptions" :error="errors.remindDaysBefore" />
 
       <FormTextarea
         id="task-description"

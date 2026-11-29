@@ -100,13 +100,15 @@ describe('taskFormToColumns', () => {
     expect(taskFormToColumns(out)).toMatchObject({ kind: 'recurring', recurrence_unit: 'month', recurrence_interval: 3, assigned_to: MEMBER })
   })
 
-  it('keeps the reminder override only for recurring tasks (NOTIF-005)', () => {
+  it('keeps the reminder override only for dated tasks (NOTIF-005, NOTIF-012)', () => {
     const recurring = v.parse(taskFormSchema, form({ kind: 'recurring', dueDate: '2026-12-01', remindDaysBefore: '7' }))
     expect(taskFormToColumns(recurring).remind_days_before).toBe(7)
     const byDefault = v.parse(taskFormSchema, form({ kind: 'recurring', dueDate: '2026-12-01', remindDaysBefore: '' }))
     expect(taskFormToColumns(byDefault).remind_days_before).toBeNull()
-    const oneTime = v.parse(taskFormSchema, form({ remindDaysBefore: '7' }))
-    expect(taskFormToColumns(oneTime).remind_days_before).toBeNull()
+    const oneTime = v.parse(taskFormSchema, form({ dueDate: '2026-12-01', remindDaysBefore: '3' }))
+    expect(taskFormToColumns(oneTime).remind_days_before).toBe(3)
+    const undated = v.parse(taskFormSchema, form({ remindDaysBefore: '7' }))
+    expect(taskFormToColumns(undated).remind_days_before).toBeNull()
     expect(v.safeParse(taskFormSchema, form({ kind: 'recurring', dueDate: '2026-12-01', remindDaysBefore: '61' })).success).toBe(false)
   })
 })

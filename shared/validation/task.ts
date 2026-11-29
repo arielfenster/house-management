@@ -153,8 +153,8 @@ export function taskFormToColumns(form: TaskFormOutput): TaskFormColumns {
     recurrence_unit: recurring ? form.recurrenceUnit : null,
     recurrence_interval: recurring ? form.recurrenceInterval : null,
     assigned_to: form.assignedTo,
-    // Only repeating tasks are reminded; a one-time task keeps no override.
-    remind_days_before: recurring ? form.remindDaysBefore : null,
+    // Only dated tasks are reminded; an undated one-time task keeps no override.
+    remind_days_before: form.dueDate ? form.remindDaysBefore : null,
     category_id: form.categoryId,
     room_id: form.roomId,
   }

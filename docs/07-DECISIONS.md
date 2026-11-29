@@ -112,5 +112,8 @@ Context: the original plan stored a typed barcode value and drew it with `qrcode
 ### D32 — Roadmap order: Gift Cards (4) → Notifications (5) → PWA & Polish (6)
 User decision 2026-11-28. Plans renamed: `PHASE-04-GIFT-CARDS.md` (new), `PHASE-05-NOTIFICATIONS.md`, `PHASE-06-PWA-POLISH.md`; task IDs (`NOTIF-*`, `PWA-*`) unchanged. Gift-card expiry reminders are not part of Phase 5 (it stays one notification type); they can be added after it.
 
+### D33 — One-time tasks with a due date are reminded too, by default
+User decision 2026-11-29 (NOTIF-012). Alternatives: opt-in per task (reminder only when a timing is picked in the form). Rationale: same rule as repeating tasks, nothing to remember to switch on; quick-added tasks have no date, so they stay quiet. Consequences: the job reads open tasks (`completed_at is null`) of both kinds; no migration (`tasks.remind_days_before` and the `reminder_log` key already fit). A per-task "Don't remind me" option is not built (would need a schema change).
+
 ## Still open
 - None.

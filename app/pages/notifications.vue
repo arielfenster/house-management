@@ -13,7 +13,7 @@ import { dueLabel } from '#shared/task-list'
 
 // Notifications (features/NOTIFICATIONS.md, NOTIF-004/009): this device on/off with a clear status for blocked /
 // unsupported / iPhone-not-installed, a test push, the user's reminder defaults (saved right away), and the next
-// reminders computed from the household's repeating tasks (no scheduled-notification table, D6).
+// reminders computed from the household's open dated tasks (no scheduled-notification table, D6).
 const { status, busy, refreshStatus, enable, disable, sendTest } = usePushNotifications()
 const { settings, pending: settingsPending, save } = useReminderSettings()
 const { tasks, today } = useTasks()
@@ -88,7 +88,6 @@ const upcoming = computed(() => {
     tasks.value.map(t => ({
       id: t.id,
       title: t.title,
-      kind: t.kind,
       dueDate: t.dueDate,
       remindDaysBefore: t.remindDaysBefore,
       visibility: t.visibility,
@@ -146,7 +145,7 @@ function taskPath(taskId: string): string {
         <template v-else-if="status === 'off'">
           <p class="flex items-start gap-2 text-sm">
             <BellIcon class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>Get a reminder on this device before repeating tasks are due, even when the app is closed.</span>
+            <span>Get a reminder on this device before tasks are due, even when the app is closed.</span>
           </p>
           <Button type="button" :disabled="busy" @click="turnOn">
             <BellIcon />
@@ -187,7 +186,7 @@ function taskPath(taskId: string): string {
               @change="saveSetting({ notificationsEnabled: ($event.target as HTMLInputElement).checked })"
             >
             <span>
-              <span class="block font-medium">Remind me about repeating tasks</span>
+              <span class="block font-medium">Remind me about tasks</span>
               <span class="block text-xs text-muted-foreground">On every device where notifications are on. Turn off to pause all reminders.</span>
             </span>
           </label>
@@ -196,7 +195,7 @@ function taskPath(taskId: string): string {
             <FormSelect id="reminder-hour" v-model="hourModel" label="At" :options="hourOptions" />
           </div>
           <p class="text-xs text-muted-foreground">
-            Used for every repeating task assigned to you or to no one. A task can set its own timing in its form. Times are in the household's timezone.
+            Used for every task with a due date that is assigned to you or to no one. A task can set its own timing in its form. Times are in the household's timezone.
           </p>
         </template>
       </div>
@@ -210,7 +209,7 @@ function taskPath(taskId: string): string {
       <EmptyState
         v-if="!upcoming.length"
         title="No reminders coming up"
-        description="Repeating tasks with a due date that are assigned to you or to no one show up here."
+        description="Tasks with a due date that are assigned to you or to no one show up here."
       >
         <CalendarClockIcon />
       </EmptyState>

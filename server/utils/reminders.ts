@@ -6,7 +6,7 @@ import type { PushSender } from './push'
 
 /**
  * The hourly reminder run (POST /api/cron/reminders, docs/02-ARCHITECTURE.md "Notification processing", D6, D7).
- * Runs with the service role (the only such path, docs/04): it reads every household's repeating tasks, members and
+ * Runs with the service role (the only such path, docs/04): it reads every household's open dated tasks, members and
  * preferences, finds the reminders due now in each household's timezone (shared/reminders.ts), and for each one
  * claims a reminder_log row (task, user, due date) BEFORE sending. The claim is an insert that ignores duplicates,
  * so overlapping runs can never send the same reminder twice; a crash after the claim loses that reminder instead
@@ -61,9 +61,10 @@ export async function processReminders(
       .in('household_id', householdIds),
     admin
       .from('tasks')
-      .select('id, household_id, title, kind, due_date, remind_days_before, visibility, created_by, assigned_to')
+      .select('id, household_id, title, due_date, remind_days_before, visibility, created_by, assigned_to')
       .in('household_id', householdIds)
-      .eq('kind', 'recurring')
+      // Open tasks only (a completed one-time task keeps its due date); recurring tasks are never completed.
+      .is('completed_at', null)
       .gte('due_date', addDays(utcToday, -1))
       .lte('due_date', addDays(utcToday, REMINDER_DAYS_MAX + 1)),
   ])
@@ -112,7 +113,6 @@ export async function processReminders(
       .map(t => ({
         id: t.id,
         title: t.title,
-        kind: 'recurring',
         dueDate: t.due_date,
         remindDaysBefore: t.remind_days_before,
         visibility: t.visibility === 'private' ? 'private' : 'shared',

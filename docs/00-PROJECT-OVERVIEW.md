@@ -8,7 +8,7 @@ A mobile-first household management app for the members of a household. Five pag
 | `/files` | Searchable library of photos/documents (manuals, receipts, …) |
 | `/shopping` | Shared shopping list with custom sections, built for fast phone entry |
 | `/gift-cards` | Wallet of gift cards, vouchers and prepaid cards: codes/barcodes at the till, latest known balance (Phase 4) |
-| `/notifications` | Push reminders for upcoming recurring tasks |
+| `/notifications` | Push reminders for upcoming tasks with a due date |
 
 ## Goals
 Useful in production quickly; fast everyday UX; multi-user/household and private/shared data from day one; boring established tech; small deployable vertical slices.
