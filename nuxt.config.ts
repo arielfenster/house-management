@@ -61,6 +61,13 @@ export default defineNuxtConfig({
       swSrc: 'service-worker/sw.ts',
       // App shell only: hashed build assets, icons and the manifest. SSR pages are never precached.
       globPatterns: ['**/*.{js,css,png,ico,svg,woff2}'],
+      // The module adds Nuxt's build manifests (`_nuxt/builds/*.json`, `latest.json` revisioned by content): the
+      // running version and the SW's precache always agree; a new deploy arrives with the new SW (PWA-002).
+    },
+    // Update flow (PWA-002): a new SW waits; AppUpdatePrompt offers "Reload". Also check for a new SW hourly while the
+    // app stays open (installed phones keep it open for days).
+    client: {
+      periodicSyncForUpdates: 3600,
     },
     // Icons: generated from public/favicon.svg, see pwa-assets.config.ts.
     pwaAssets: {
@@ -114,6 +121,14 @@ export default defineNuxtConfig({
     devOptions: {
       enabled: true,
       type: 'module',
+    },
+  },
+  routeRules: {
+    // Defense in depth (PWA-002): no browser or proxy cache keeps API responses (household data, gift-card secrets).
+    '/api/**': {
+      headers: {
+        'cache-control': 'no-store',
+      },
     },
   },
   nitro: {

@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // Our own service worker, compiled by @vite-pwa/nuxt (`buildSW` strategy, see nuxt.config.ts and D20).
 // Phase 0 scope (docs/02-ARCHITECTURE.md "PWA strategy"): precache the built app shell (hashed JS/CSS,
-// icons, manifest) and nothing else. No navigation fallback: pages are server-rendered and need a session.
+// icons, web and Nuxt build manifests) and nothing else. No navigation fallback: pages are server-rendered and need a session.
 // No runtime caching: `/api/*` and Supabase requests always go to the network.
 // Phase 5 (NOTIF-002): push messages are shown as notifications; tapping one opens (or focuses) the app at the
 // payload's path, e.g. `/tasks?task=<id>` (features/NOTIFICATIONS.md).
@@ -15,10 +15,16 @@ declare const self: ServiceWorkerGlobalScope
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
-// Activate a new version right away. Only hashed assets are cached, so an open page keeps working;
-// it picks up the new assets on its next navigation. Nothing reloads under the user.
-self.skipWaiting()
+// Update flow (PWA-002): the first install takes control right away (clientsClaim). A later version waits, so open
+// pages keep a consistent set of assets, until the app asks for it ("Reload" in AppUpdatePrompt sends SKIP_WAITING)
+// or every app window is closed.
 clientsClaim()
+
+self.addEventListener('message', (event) => {
+  if ((event.data as { type?: unknown } | null)?.type === 'SKIP_WAITING') {
+    void self.skipWaiting()
+  }
+})
 
 self.addEventListener('push', (event) => {
   let data: unknown
