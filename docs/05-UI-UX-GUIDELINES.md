@@ -24,13 +24,13 @@ Redemption codes, PINs and gift-card attachments (barcode images) are never show
 - **Required fields:** a small red asterisk after the label (`required` prop on `FormField`/`FormSelect`/`FormTextarea`/`TimezoneSelect`, or `<RequiredMark />` (`app/components/RequiredMark.vue`) in a custom label/legend), plus `aria-required` on the control. Optional fields have no marker and never say "(optional)". A field that is required only sometimes (a repeating task's due date) shows the asterisk only then.
 - **Creatable select** (`CreatableSelect` component): searchable list + "Add new…" row; creating shows a tiny inline input/dialog without leaving the form and **auto-selects the new value**. Used for category, room, file group. Optional fields allow "None". Implemented in TASKS-008 as an inline panel below the field (works inside bottom sheets); values are renamed/deleted from a pencil button per row; Esc closes only the panel.
 - **Inline editing:** shopping items, task title where practical.
-- **Feedback:** toast for success/error with undo for destructive actions (prefer undo over confirmation dialogs). Skeletons for loading, short helpful empty states.
+- **Feedback:** toast for success/error with undo for destructive actions (prefer undo over confirmation dialogs). Skeletons for loading (`ListSkeleton`, shaped like the page's list, pulses unless reduced motion), short helpful empty states (`EmptyState`), and a load-error state (`LoadError`: says whether you're offline, "Try again", retries by itself when back online) — PWA-003.
 - **Optimistic UI** for check/uncheck, add, reorder; roll back + toast on failure.
 - **Keyboard:** all controls reachable; `Esc` closes sheets; `/` or `Ctrl+K` focuses search on desktop.
 - **Accessibility:** semantic elements, visible focus, labels on icon buttons, contrast ≥ WCAG AA, respects reduced motion.
 
 ## Shared components (built in Phase 0/1 as needed, not all up front)
-`AppShell` (nav), `ResponsiveSheet`, `CreatableSelect`, `ListRow`, `EmptyState`, `ConfirmUndoToast`, `SearchInput`.
+`AppShell` (nav), `ResponsiveSheet`, `CreatableSelect`, `ListRow`, `EmptyState`, `ListSkeleton`, `LoadError`, `ConfirmUndoToast`, `SearchInput`.
 
 ## Test data
 Use realistic household examples in fixtures/mockups: "Clean AC filters" (every 3 months), "Water plants" (weekly), "Prepare balcony for winter" (yearly), "Fix bathroom faucet" (one-time), shopping sections Produce/Dairy/Household, files "Dishwasher manual", "Boiler warranty receipt", gift cards "Shufersal" ₪200 (code + PIN), "IKEA" ₪350 (barcode screenshot, expires in 3 weeks), "Amazon" $50 (account-bound), "Max prepaid" (prepaid, unknown balance).

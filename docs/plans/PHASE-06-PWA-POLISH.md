@@ -14,7 +14,7 @@ Polished PWA, consistent states, accessibility pass, e2e coverage, optional offl
 ## Implementation
 - [x] PWA-001: Finalize manifest, icons (maskable), install prompt guidance, theme colours (D35)
 - [x] PWA-002: Safe SW caching (app shell only; never API/Supabase responses); update flow (D36)
-- [ ] PWA-003: Loading skeletons, empty states, error states across the five pages
+- [x] PWA-003: Loading skeletons, empty states, error states across the five pages
 - [ ] ~~PWA-004: Accessibility review (keyboard, focus, labels, contrast) and fixes~~ — skipped (user decision, D34)
 - [ ] ~~PWA-005: Mobile performance review (bundle size, LCP, list rendering)~~ — skipped (user decision, D34)
 - [ ] PWA-006: Critical-path Playwright suite (auth, task complete, shopping add, file upload, gift card show + spend)

@@ -125,6 +125,8 @@ test('add, show, spend, update and use up gift cards; the other member sees them
     await expect(page.getByRole('button', { name: 'Expiring within 30 days, 1' })).toBeVisible()
     await page.getByRole('button', { name: 'Expiring within 30 days, 1' }).click()
     await expect(list.getByRole('listitem')).toHaveCount(1)
+    // The tab is written to the URL asynchronously: wait for it, or the reload can load the old URL under load.
+    await expect(page).toHaveURL(/status=expiring/)
     await page.reload()
     await waitForHydration(page)
     await expect(list.getByRole('listitem')).toHaveCount(1)

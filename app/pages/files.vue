@@ -145,19 +145,9 @@ const loading = computed(() => pending.value && !files.value.length)
       </div>
     </div>
 
-    <div v-if="loading" class="rounded-lg border border-foreground/20 bg-card shadow-xs" aria-busy="true" aria-label="Loading files">
-      <div v-for="i in 5" :key="i" class="flex h-15 items-center gap-3 border-b border-foreground/10 px-4 last:border-b-0">
-        <div class="size-10 rounded-md bg-muted" />
-        <div class="h-3 flex-1 rounded bg-muted" :style="{ maxWidth: `${40 + ((i * 17) % 45)}%` }" />
-      </div>
-    </div>
+    <ListSkeleton v-if="loading" label="Loading files" row-class="h-15 px-4" leading="thumb" />
 
-    <div v-else-if="error" class="py-12 text-center text-sm text-muted-foreground" role="alert">
-      Could not load your files.
-      <Button variant="link" size="sm" @click="refresh()">
-        Try again
-      </Button>
-    </div>
+    <LoadError v-else-if="error" what="your files" @retry="refresh()" />
 
     <EmptyState
       v-else-if="!files.length"

@@ -38,8 +38,14 @@ test('reminder defaults, upcoming reminders and the per-task override', async ({
     await expect(upcoming.getByRole('listitem').filter({ hasText: 'Clean AC filters' })).toContainText('09:00')
 
     // Defaults save on change and survive a reload; the upcoming list follows them.
+    // Each change is saved right away (optimistic): wait for both writes before reloading.
+    const saved = (field: string) => page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().includes('/rest/v1/profiles') && (r.request().postData() ?? '').includes(field))
+    const daysSaved = saved('reminder_days_before')
     await page.getByLabel('Remind me', { exact: true }).selectOption('3')
+    await daysSaved
+    const hourSaved = saved('reminder_hour')
     await page.getByLabel('At', { exact: true }).selectOption('20')
+    await hourSaved
     await expect(upcoming.getByRole('listitem').filter({ hasText: 'Clean AC filters' })).toContainText('20:00')
     await page.reload()
     await waitForHydration(page)

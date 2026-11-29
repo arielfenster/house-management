@@ -41,12 +41,14 @@ export function useReminderSettings() {
       return 'Could not save. Please try again.'
     }
     data.value = { ...previous, ...next }
+    // Only the changed columns: two quick changes (days, then hour) must not overwrite each other if their
+    // requests land out of order.
     const { error: updateError } = await supabase
       .from('profiles')
       .update({
-        reminder_days_before: data.value.reminderDaysBefore,
-        reminder_hour: data.value.reminderHour,
-        notifications_enabled: data.value.notificationsEnabled,
+        reminder_days_before: next.reminderDaysBefore,
+        reminder_hour: next.reminderHour,
+        notifications_enabled: next.notificationsEnabled,
       })
       .eq('id', userId.value)
     if (updateError) {

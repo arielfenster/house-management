@@ -15,8 +15,8 @@ import { dueLabel } from '#shared/task-list'
 // unsupported / iPhone-not-installed, a test push, the user's reminder defaults (saved right away), and the next
 // reminders computed from the household's open dated tasks (no scheduled-notification table, D6).
 const { status, busy, refreshStatus, enable, disable, sendTest } = usePushNotifications()
-const { settings, pending: settingsPending, save } = useReminderSettings()
-const { tasks, today } = useTasks()
+const { settings, pending: settingsPending, error: settingsError, refresh: refreshSettings, save } = useReminderSettings()
+const { tasks, today, pending: tasksPending, error: tasksError, refresh: refreshTasks } = useTasks()
 
 onMounted(() => {
   void refreshStatus()
@@ -123,7 +123,7 @@ function taskPath(taskId: string): string {
         This device
       </h2>
       <div class="space-y-3 rounded-lg border border-foreground/20 bg-card p-4 shadow-xs" data-testid="push-status" :data-status="status">
-        <div v-if="status === 'checking'" class="h-10 animate-pulse rounded bg-muted" aria-busy="true" aria-label="Checking notifications" />
+        <div v-if="status === 'checking'" class="h-10 rounded bg-muted motion-safe:animate-pulse" aria-busy="true" aria-label="Checking notifications" />
 
         <template v-else-if="status === 'on'">
           <p class="flex items-start gap-2 text-sm">
@@ -176,7 +176,8 @@ function taskPath(taskId: string): string {
         When to remind me
       </h2>
       <div class="space-y-4 rounded-lg border border-foreground/20 bg-card p-4 shadow-xs">
-        <div v-if="settingsPending && !settings" class="h-24 animate-pulse rounded bg-muted" aria-busy="true" aria-label="Loading reminder settings" />
+        <div v-if="settingsPending && !settings" class="h-24 rounded bg-muted motion-safe:animate-pulse" role="status" aria-busy="true" aria-label="Loading reminder settings" />
+        <LoadError v-else-if="settingsError && !settings" what="your reminder settings" @retry="refreshSettings()" />
         <template v-else-if="settings">
           <label class="flex items-start gap-3 text-sm">
             <input
@@ -206,8 +207,10 @@ function taskPath(taskId: string): string {
       <h2 id="upcoming-heading" class="text-sm font-medium">
         Upcoming reminders
       </h2>
+      <ListSkeleton v-if="(tasksPending && !tasks.length) || (settingsPending && !settings)" label="Loading upcoming reminders" :rows="3" row-class="h-12 px-4" trailing />
+      <LoadError v-else-if="tasksError" what="your tasks" @retry="refreshTasks()" />
       <EmptyState
-        v-if="!upcoming.length"
+        v-else-if="!upcoming.length"
         title="No reminders coming up"
         description="Tasks with a due date that are assigned to you or to no one show up here."
       >

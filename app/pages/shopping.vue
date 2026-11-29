@@ -147,19 +147,9 @@ const loading = initialLoading
       @created="addTarget = $event"
     />
 
-    <div v-if="loading" class="rounded-lg border border-foreground/20 bg-card shadow-xs" aria-busy="true" aria-label="Loading the shopping list">
-      <div v-for="i in 6" :key="i" class="flex h-11 items-center gap-3 border-b border-foreground/10 px-3 last:border-b-0">
-        <div class="size-5 rounded-[5px] bg-muted" />
-        <div class="h-3 flex-1 rounded bg-muted" :style="{ maxWidth: `${30 + ((i * 17) % 40)}%` }" />
-      </div>
-    </div>
+    <ListSkeleton v-if="loading" label="Loading the shopping list" :rows="6" row-class="h-11 px-3" leading="checkbox" />
 
-    <div v-else-if="error" class="py-12 text-center text-sm text-muted-foreground" role="alert">
-      Could not load the shopping list.
-      <Button variant="link" size="sm" @click="refresh()">
-        Try again
-      </Button>
-    </div>
+    <LoadError v-else-if="error" what="the shopping list" @retry="refresh()" />
 
     <EmptyState v-else-if="isEmpty" title="Your list is empty" description="Type an item above and press Enter, or paste a list — one item per line.">
       <ShoppingCartIcon />

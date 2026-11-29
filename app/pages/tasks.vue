@@ -21,6 +21,7 @@ const {
   completedTasks,
   completedLoaded,
   completedPending,
+  completedError,
   loadCompleted,
   reopen,
 } = useTasks()
@@ -153,20 +154,11 @@ async function onListsChanged() {
       @clear-filters="clearFacets"
     />
 
-    <div v-if="loading" class="rounded-lg border border-foreground/20 bg-card shadow-xs" aria-busy="true" aria-label="Loading tasks">
-      <div v-for="i in 5" :key="i" class="flex h-14 items-center gap-3 border-b border-foreground/10 px-4 last:border-b-0">
-        <div class="size-5 rounded-full bg-muted" />
-        <div class="h-3 flex-1 rounded bg-muted" :style="{ maxWidth: `${40 + ((i * 17) % 45)}%` }" />
-        <div class="h-3 w-12 rounded bg-muted" />
-      </div>
-    </div>
+    <ListSkeleton v-if="loading" label="Loading tasks" leading="circle" trailing />
 
-    <div v-else-if="error && !showingCompleted" class="py-12 text-center text-sm text-muted-foreground" role="alert">
-      Could not load your tasks.
-      <Button variant="link" size="sm" @click="refresh()">
-        Try again
-      </Button>
-    </div>
+    <LoadError v-else-if="error && !showingCompleted" what="your tasks" @retry="refresh()" />
+
+    <LoadError v-else-if="completedError && !completedLoaded && showingCompleted" what="completed tasks" @retry="loadCompleted()" />
 
     <EmptyState v-else-if="!visibleTasks.length" :title="emptyMessage.title" :description="emptyMessage.description">
       <ListChecksIcon />

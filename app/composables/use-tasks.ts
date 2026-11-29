@@ -151,6 +151,7 @@ export function useTasks() {
   const completed = ref<TaskListItem[]>([])
   const completedLoaded = ref(false)
   const completedPending = ref(false)
+  const completedError = ref(false)
   const completedTasks = computed(() =>
     completed.value
       .filter(t => !hiddenIds.value.has(t.id))
@@ -170,8 +171,8 @@ export function useTasks() {
       .order('completed_at', { ascending: false })
       .limit(COMPLETED_LIMIT)
     completedPending.value = false
+    completedError.value = Boolean(queryError)
     if (queryError) {
-      toast.error('Could not load completed tasks.')
       return
     }
     completed.value = rows.map(toItem)
@@ -422,6 +423,7 @@ export function useTasks() {
     completedTasks,
     completedLoaded,
     completedPending,
+    completedError,
     loadCompleted,
     reopen,
     timezone,

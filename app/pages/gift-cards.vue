@@ -184,19 +184,9 @@ const loading = computed(() => pending.value && !cards.value.length)
       <GiftCardToolbar v-model:filters="filters" :counts="counts" @open-filters="filtersOpen = true" />
     </div>
 
-    <div v-if="loading" class="rounded-lg border border-foreground/20 bg-card shadow-xs" aria-busy="true" aria-label="Loading gift cards">
-      <div v-for="i in 4" :key="i" class="flex h-14 items-center gap-3 border-b border-foreground/10 px-4 last:border-b-0">
-        <div class="h-3 flex-1 rounded bg-muted" :style="{ maxWidth: `${35 + ((i * 17) % 40)}%` }" />
-        <div class="h-3 w-16 rounded bg-muted" />
-      </div>
-    </div>
+    <ListSkeleton v-if="loading" label="Loading gift cards" :rows="4" trailing />
 
-    <div v-else-if="error" class="py-12 text-center text-sm text-muted-foreground" role="alert">
-      Could not load your gift cards.
-      <Button variant="link" size="sm" @click="refresh()">
-        Try again
-      </Button>
-    </div>
+    <LoadError v-else-if="error" what="your gift cards" @retry="refresh()" />
 
     <EmptyState
       v-else-if="!cards.length"
