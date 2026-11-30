@@ -76,7 +76,7 @@ test('completions made offline survive a restart without network and sync when b
   }
 })
 
-test('a task the other member completed first is skipped when the offline completion syncs', async ({ browser, context, page }, testInfo) => {
+test('a repeating task the other member completed first is skipped when the offline completion syncs', async ({ browser, context, page }, testInfo) => {
   const owner = newUser(`offline-tasks-a-${testInfo.project.name}`)
   const partner = newUser(`offline-tasks-b-${testInfo.project.name}`)
   const partnerContext = await browser.newContext({
@@ -88,24 +88,33 @@ test('a task the other member completed first is skipped when the offline comple
     await signUpWithHousehold(page, owner)
     await signUpAndJoin(partnerPage, partner, await inviteCodeOf(owner.email))
     await openTasksOnline(page)
-    await quickAdd(page, 'Take out the recycling')
+    // A repeating task (due today): completing it moves it on, so a second completion of the same occurrence is
+    // refused (409). (One-time tasks are deleted on completion; "already gone" counts as done for them.)
+    await page.getByLabel('Quick add a task').fill('Take out the recycling')
+    await page.getByRole('button', { name: 'New task' }).click()
+    const sheet = page.getByRole('dialog', { name: 'New task' })
+    await sheet.getByRole('button', { name: 'Repeats' }).click()
+    await sheet.getByRole('button', { name: 'Add task' }).click()
+    await expect(sheet).toBeHidden()
     await quickAdd(page, 'Buy light bulbs')
 
     await context.setOffline(true)
     await expect(syncStatus(page)).toContainText('Offline')
     await task(page, 'Take out the recycling').click()
+    await expect(page.getByText(/Completed “Take out the recycling” · will sync/)).toBeVisible()
     await task(page, 'Buy light bulbs').click()
     await expect(syncStatus(page)).toContainText('2 completions will sync')
 
-    // Meanwhile the partner, online, completes one of them first.
+    // Meanwhile the partner, online, completes the repeating one first.
     await partnerPage.goto(ROUTES.tasks)
     await waitForHydration(partnerPage)
     await task(partnerPage, 'Take out the recycling').click()
-    await expect(partnerPage.getByText('Completed “Take out the recycling”')).toBeVisible()
+    await expect(partnerPage.getByText(/“Take out the recycling” is next due/)).toBeVisible()
 
     await context.setOffline(false)
     await expect(page.getByText('Synced 1 offline completion · 1 skipped (someone else updated the task first).')).toBeVisible({ timeout: 15_000 })
-    await expect(task(page, 'Take out the recycling')).toHaveCount(0)
+    // The partner's completion stands: due again in a week; the one-time task is gone.
+    await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('listitem').filter({ hasText: 'Take out the recycling' })).toContainText('in 7 d')
     await expect(task(page, 'Buy light bulbs')).toHaveCount(0)
   } finally {
     await context.setOffline(false)

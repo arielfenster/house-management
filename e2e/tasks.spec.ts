@@ -31,6 +31,7 @@ test('quick add, complete and undo a task', { tag: '@critical' }, async ({ page 
     await expect(page.getByText('Completed “Water plants”')).toBeVisible()
     await expect(row).toHaveCount(0)
 
+    // Undo within the window: nothing was sent, the task stays (FB-004: completing deletes it after the window).
     await page.getByRole('button', { name: 'Undo' }).click()
     await expect(row).toBeVisible()
     await page.reload()

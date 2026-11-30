@@ -43,7 +43,7 @@ export const useTaskOutbox = defineOutbox<TaskCompletionOp>({
       if (status === 409 && await alreadyCompletedByMe(supabase, op)) {
         return 'done'
       }
-      return classifyCompletion(status)
+      return classifyCompletion(status, op.oneTime === true)
     }
   },
   summary: completionSyncSummary,

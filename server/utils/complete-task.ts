@@ -6,7 +6,8 @@ import type { TaskRpcError } from '../../shared/validation/task'
 export type CompleteTaskResult =
   | {
     ok: true
-    completionId: string
+    /** Recurring: the completion row (for Undo). One-time: null — the task was deleted (D40). */
+    completionId: string | null
     /** Recurring: the new due date. One-time: unchanged. */
     dueDate: string | null
     /** One-time: when it was completed. Recurring: null. */
@@ -37,7 +38,8 @@ function failure(code: string | undefined): CompleteTaskResult {
 
 /**
  * Completes a task as the user behind `client` (RLS and the RPC's visibility check apply).
- * Recurring: next due = completion day in the household timezone + interval (D10, shared/recurrence.ts).
+ * One-time: the task is deleted (FB-004, D40). Recurring: next due = completion day in the household timezone +
+ * interval (D10, shared/recurrence.ts); only the latest two completions are kept.
  * `expectedDueDate` is the due date the user saw; the RPC refuses if it changed (concurrent completion).
  * Used by POST /api/tasks/[id]/complete; kept free of Nuxt/h3 so tests can call it with any client.
  */

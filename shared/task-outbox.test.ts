@@ -18,6 +18,11 @@ describe('classifyCompletion', () => {
     expect(classifyCompletion(404)).toBe('skipped')
   })
 
+  it('counts a one-time task that is already gone as done (completing deletes it, D40)', () => {
+    expect(classifyCompletion(404, true)).toBe('done')
+    expect(classifyCompletion(409, true)).toBe('skipped')
+  })
+
   it('reports other errors as failed', () => {
     expect(classifyCompletion(400)).toBe('failed')
     expect(classifyCompletion(500)).toBe('failed')

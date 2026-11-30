@@ -6,13 +6,14 @@
  *   all       every open task
  *   upcoming  has a due date, today or later
  *   overdue   due date before today (undated tasks are never overdue)
- * "completed" is a separate list (completed one-time tasks), not computed from open tasks.
+ * There is no "completed" list (FB-004, D40): completing a one-time task deletes it.
  * Facets (room, category, assignee, type) and the search text apply on top of any status.
  */
 
-export const TASK_STATUS_FILTERS = ['all', 'upcoming', 'overdue', 'completed'] as const
+export const TASK_STATUS_FILTERS = ['all', 'upcoming', 'overdue'] as const
 export type TaskStatusFilter = (typeof TASK_STATUS_FILTERS)[number]
-export type OpenTaskStatusFilter = Exclude<TaskStatusFilter, 'completed'>
+/** Kept as an alias: every status filter is about open tasks now. */
+export type OpenTaskStatusFilter = TaskStatusFilter
 
 /** Assignee facet value for tasks assigned to nobody. */
 export const UNASSIGNED = 'unassigned'

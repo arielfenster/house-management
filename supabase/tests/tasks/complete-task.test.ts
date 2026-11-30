@@ -1,4 +1,5 @@
-// TASKS-002: complete_task / uncomplete_task RPCs and the tasks table constraints.
+// TASKS-002: complete_task / uncomplete_task RPCs and the tasks table constraints; FB-004 (D40): one-time tasks are
+// deleted on completion, repeating tasks keep their latest two completions.
 // Authorization (who may call them on which task) is covered in rls/tasks.test.ts (TASKS-003).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { adminClient, cleanup, createTask, createWorld, isoDate, type World } from '../helpers'
@@ -37,39 +38,29 @@ function recurring(dueInDays: number) {
   }
 }
 
-describe('one-time tasks', () => {
-  it('completing sets completed_at and records who did it', async () => {
+describe('one-time tasks (FB-004, D40: done means gone)', () => {
+  it('completing deletes the task and keeps no history', async () => {
     const id = await createTask(w.a1, w.householdA, { due_date: isoDate(2) })
     const { data, error } = await w.a2.client.rpc('complete_task', { p_task_id: id }).single()
     expect(error).toBeNull()
+    expect(data).toMatchObject({ completion_id: null, due_date: isoDate(2) })
     expect(data?.completed_at).not.toBeNull()
-    expect((await taskRow(id)).completed_at).not.toBeNull()
-    const history = await completions(id)
-    expect(history).toHaveLength(1)
-    expect(history[0]).toMatchObject({ completed_by: w.a2.id, due_date_at_completion: isoDate(2), household_id: w.householdA })
+    const { data: rows } = await adminClient().from('tasks').select('id').eq('id', id)
+    expect(rows).toEqual([])
+    expect(await completions(id)).toEqual([])
   })
 
-  it('cannot be completed twice', async () => {
+  it('a second completion finds nothing (the other member was first)', async () => {
     const id = await createTask(w.a1, w.householdA)
     await w.a1.client.rpc('complete_task', { p_task_id: id })
     const { error } = await w.a2.client.rpc('complete_task', { p_task_id: id })
-    expect(error?.message).toBe('already_completed')
-    expect(await completions(id)).toHaveLength(1)
-  })
-
-  it('uncomplete reopens it and removes the history row', async () => {
-    const id = await createTask(w.a1, w.householdA)
-    await w.a1.client.rpc('complete_task', { p_task_id: id })
-    const { data, error } = await w.a1.client.rpc('uncomplete_task', { p_task_id: id }).single()
-    expect(error).toBeNull()
-    expect(data?.completed_at).toBeNull()
-    expect(await completions(id)).toEqual([])
-    expect((await w.a1.client.rpc('uncomplete_task', { p_task_id: id })).error?.message).toBe('not_completed')
+    expect(error?.message).toBe('task_not_found')
+    expect((await w.a1.client.rpc('uncomplete_task', { p_task_id: id })).error?.message).toBe('task_not_found')
   })
 })
 
 describe('recurring tasks', () => {
-  it('completing advances due_date, sets last_completed_at and keeps history', async () => {
+  it('completing advances due_date and sets last_completed_at', async () => {
     const id = await createTask(w.a1, w.householdA, recurring(-5))
     const next = isoDate(85)
     const { data, error } = await w.a1.client
@@ -99,6 +90,17 @@ describe('recurring tasks', () => {
       expect(error?.message, String(next)).toBe('invalid_next_due_date')
     }
     expect(await completions(id)).toEqual([])
+  })
+
+  it('keeps only the latest two completions (D40)', async () => {
+    const id = await createTask(w.a1, w.householdA, recurring(-3))
+    let due = isoDate(-3)
+    for (const next of [isoDate(10), isoDate(20), isoDate(30)]) {
+      expect((await w.a1.client.rpc('complete_task', { p_task_id: id, p_expected_due_date: due, p_next_due_date: next })).error).toBeNull()
+      due = next
+    }
+    const kept = await completions(id)
+    expect(kept.map(c => c.due_date_at_completion)).toEqual([isoDate(10), isoDate(20)])
   })
 
   it('undo restores the previous due date and last completion', async () => {
@@ -148,16 +150,6 @@ describe('constraints', () => {
     expect((await w.a1.client.from('tasks').update({ last_completed_at: new Date().toISOString() }).eq('id', id)).error?.code).toBe('42501')
   })
 
-  it('turning a completed one-time task into a recurring one reopens it', async () => {
-    const id = await createTask(w.a1, w.householdA, { due_date: isoDate(1) })
-    await w.a1.client.rpc('complete_task', { p_task_id: id })
-    const { error } = await w.a1.client.from('tasks')
-      .update({ kind: 'recurring', recurrence_unit: 'week', recurrence_interval: 1 })
-      .eq('id', id)
-    expect(error).toBeNull()
-    expect((await taskRow(id)).completed_at).toBeNull()
-  })
-
   it("a task cannot use another household's category or room", async () => {
     const { data: catB } = await adminClient().from('task_categories').select('id').eq('household_id', w.householdB).limit(1).single()
     const { data: roomB } = await adminClient().from('rooms').select('id').eq('household_id', w.householdB).limit(1).single()
@@ -174,7 +166,9 @@ describe('constraints', () => {
     const { data } = await adminClient().from('tasks').select('category_id, room_id').eq('id', id).single()
     expect(data).toEqual({ category_id: null, room_id: null })
 
-    await w.a1.client.rpc('complete_task', { p_task_id: id })
+    await w.a1.client.from('tasks').update({ kind: 'recurring', recurrence_unit: 'week', recurrence_interval: 1, due_date: isoDate() }).eq('id', id)
+    await w.a1.client.rpc('complete_task', { p_task_id: id, p_expected_due_date: isoDate(), p_next_due_date: isoDate(7) })
+    expect(await completions(id)).toHaveLength(1)
     await w.a1.client.from('tasks').delete().eq('id', id)
     expect(await completions(id)).toEqual([])
   })

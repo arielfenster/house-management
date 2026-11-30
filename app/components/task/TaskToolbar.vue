@@ -2,12 +2,12 @@
 import { SearchIcon, SlidersHorizontalIcon, XIcon } from '@lucide/vue'
 import { useEventListener } from '@vueuse/core'
 import type { ActiveFilter } from '~/composables/use-task-filter-sections'
-import type { OpenTaskStatusFilter, TaskStatusFilter } from '#shared/task-filter'
+import type { TaskStatusFilter } from '#shared/task-filter'
 
 // Above the task list: search box + Filters button, active filters as removable chips, status tabs (TASKS-009).
 const props = defineProps<{
   /** Open-task counts per status (with filters and search applied). */
-  counts: Record<OpenTaskStatusFilter, number>
+  counts: Record<TaskStatusFilter, number>
   activeFilters: ActiveFilter[]
 }>()
 
@@ -31,14 +31,11 @@ const TABS: { value: TaskStatusFilter, label: string }[] = [
     value: 'overdue',
     label: 'Overdue',
   },
-  {
-    value: 'completed',
-    label: 'Done',
-  },
 ]
 
-function count(tab: TaskStatusFilter): number | null {
-  return tab === 'completed' ? null : props.counts[tab]
+// No Done tab (FB-004, D40): completed one-time tasks are deleted.
+function count(tab: TaskStatusFilter): number {
+  return props.counts[tab]
 }
 
 const query = computed({

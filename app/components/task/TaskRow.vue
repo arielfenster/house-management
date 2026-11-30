@@ -11,22 +11,16 @@ const props = defineProps<{
   today: string
   /** Display name of the assignee, if any. */
   assigneeName?: string | null
-  /** Completed tasks (Done tab): "Done Nov 27", shown instead of the due label. */
-  doneText?: string | null
   /** The list is grouped by this (FB-003): its value is in the section heading, so the row leaves it out. */
   groupedBy?: 'room' | 'category' | null
 }>()
 
 const emit = defineEmits<{
   complete: []
-  /** Un-ticked a completed task. */
-  reopen: []
   open: []
 }>()
 
-const done = computed(() => props.task.completedAt !== null)
-
-const due = computed(() => (done.value ? null : dueLabel(props.task.dueDate, props.today)))
+const due = computed(() => dueLabel(props.task.dueDate, props.today))
 const recurrence = computed(() =>
   props.task.recurrenceUnit && props.task.recurrenceInterval
     ? describeRecurrence(props.task.recurrenceUnit, props.task.recurrenceInterval)
@@ -58,9 +52,9 @@ const TONE_CLASS: Record<DueTone, string> = {
   later: 'text-muted-foreground',
 }
 
-// Show the tick (or un-tick) for a moment before the row moves or leaves (the list update itself is optimistic).
+// Show the tick for a moment before the row moves or leaves (the list update itself is optimistic).
 const ticking = ref(false)
-const checked = computed(() => (done.value ? !ticking.value : ticking.value))
+const checked = computed(() => ticking.value)
 const reduceMotion = usePreferredReducedMotion()
 
 function onCheck() {
@@ -69,11 +63,7 @@ function onCheck() {
   }
   ticking.value = true
   setTimeout(() => {
-    if (done.value) {
-      emit('reopen')
-    } else {
-      emit('complete')
-    }
+    emit('complete')
     ticking.value = false
   }, reduceMotion.value === 'reduce' ? 0 : 250)
 }
@@ -89,7 +79,7 @@ function onCheck() {
       type="button"
       role="checkbox"
       :aria-checked="checked"
-      :aria-label="done ? `Reopen ${props.task.title}` : `Complete ${props.task.title}`"
+      :aria-label="`Complete ${props.task.title}`"
       :disabled="props.task.pending"
       class="group grid size-11 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       @click="onCheck"
@@ -126,7 +116,6 @@ function onCheck() {
         </span>
       </span>
 
-      <span v-if="props.doneText" class="shrink-0 ps-2 text-xs text-muted-foreground">{{ props.doneText }}</span>
       <span v-if="due" class="shrink-0 ps-2 text-xs" :class="TONE_CLASS[due.tone]" :title="due.description">
         <span aria-hidden="true">{{ due.text }}</span>
         <span class="sr-only">{{ due.description }}</span>

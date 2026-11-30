@@ -4,7 +4,7 @@ import { deleteUser, newUser } from './support/users'
 
 // TASKS-011: the main task workflows end to end, on the phone and desktop projects:
 // repeating task completion (next due date + history), inline categories/rooms with filters and search,
-// grouping by room (FB-003), the Done tab, and a phone layout check.
+// grouping by room (FB-003), one-time completion deletes (FB-004), and a phone layout check.
 
 function taskList(page: Page) {
   return page.getByRole('list', { name: 'Tasks' })
@@ -20,7 +20,7 @@ async function openNewTaskForm(page: Page, title: string) {
   return page.getByRole('dialog', { name: 'New task' })
 }
 
-test('repeating task: completing it schedules the next one and records history', async ({ page }, testInfo) => {
+test('repeating task: completing it schedules the next one and shows when it was last done', async ({ page }, testInfo) => {
   const user = newUser(`recur-${testInfo.project.name}`)
   try {
     await signUpWithHousehold(page, user)
@@ -41,9 +41,9 @@ test('repeating task: completing it schedules the next one and records history',
     await page.reload()
     await expect(row(page, 'Water plants')).toContainText('in 7 d')
 
-    // History in the task sheet: done today, by me, on time.
+    // "Last done" in the task sheet: today, by me, on time (no history list, D40).
     await row(page, 'Water plants').getByRole('button', { name: /Water plants/ }).click()
-    const history = page.getByRole('region', { name: 'Completion history' })
+    const history = page.getByRole('region', { name: 'Last done' })
     await expect(history).toContainText(`Last done Today by ${user.displayName}`)
     await expect(history).toContainText('On time')
     await expect(page.getByRole('dialog').getByLabel('Next due')).toBeVisible()
@@ -166,26 +166,23 @@ test('group by room: section headings like the shopping list, remembered after r
   }
 })
 
-test('Done tab: completed one-time tasks can be reopened', async ({ page }, testInfo) => {
+test('completing a one-time task deletes it after the undo window (no Done tab)', async ({ page }, testInfo) => {
   const user = newUser(`done-${testInfo.project.name}`)
   try {
     await signUpWithHousehold(page, user)
     await page.getByLabel('Quick add a task').fill('Fix bathroom faucet')
     await page.getByLabel('Quick add a task').press('Enter')
     await expect(row(page, 'Fix bathroom faucet')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Show' }).getByRole('button', { name: /Done/ })).toHaveCount(0)
 
+    // The completion (= delete) is sent when the undo window ends.
+    const sent = page.waitForResponse(r => r.url().includes('/complete') && r.request().method() === 'POST', { timeout: 15_000 })
     await page.getByRole('checkbox', { name: 'Complete Fix bathroom faucet' }).click()
     await expect(row(page, 'Fix bathroom faucet')).toHaveCount(0)
-
-    const tabs = page.getByRole('group', { name: 'Show' })
-    await tabs.getByRole('button', { name: /Done/ }).click()
-    const done = page.getByRole('list', { name: 'Completed tasks' }).getByRole('listitem').filter({ hasText: 'Fix bathroom faucet' })
-    await expect(done).toContainText('Done today')
-
-    await page.getByRole('checkbox', { name: 'Reopen Fix bathroom faucet' }).click()
-    await expect(page.getByText('No completed tasks yet')).toBeVisible()
-    await tabs.getByRole('button', { name: /^All/ }).click()
-    await expect(row(page, 'Fix bathroom faucet')).toBeVisible()
+    expect((await sent).status()).toBe(200)
+    await page.reload()
+    await expect(page.getByLabel('Quick add a task')).toBeVisible()
+    await expect(row(page, 'Fix bathroom faucet')).toHaveCount(0)
   } finally {
     await deleteUser(user.email)
   }

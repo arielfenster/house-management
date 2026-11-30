@@ -153,22 +153,6 @@ export function describeSchedule(dueDate: string, unit: RecurrenceUnit, interval
   return `${when}, then ${everyPhrase(unit, interval)} after each completion.`
 }
 
-/**
- * When a completed task was done, for its row: "Done today", "Done yesterday", "Done Nov 27" (with the year if it
- * differs). `completedAt` is an instant; it is shown as a date in the household timezone.
- */
-export function doneLabel(completedAt: string, timeZone: string, today: string): string {
-  const day = localToday(timeZone, new Date(completedAt))
-  const days = daysBetween(day, today)
-  if (days === 0) {
-    return 'Done today'
-  }
-  if (days === 1) {
-    return 'Done yesterday'
-  }
-  return `Done ${formatDate(day, today, 'short')}`
-}
-
 export type CompletionTiming = 'early' | 'on_time' | 'late'
 
 export interface CompletionDescription {

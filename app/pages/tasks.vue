@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { CloudOffIcon, ListChecksIcon, PlusIcon, RefreshCwIcon } from '@lucide/vue'
 import type { TaskListItem } from '~/composables/use-tasks'
-import { countByStatus, filterTasks, groupTasks, matchesFacets } from '#shared/task-filter'
-import { doneLabel } from '#shared/task-list'
+import { countByStatus, filterTasks, groupTasks } from '#shared/task-filter'
 
 // Tasks: "New task" (full form; header on desktop, floating button on phones), quick add, search + Filters sheet + status tabs (TASKS-009),
 // open tasks sorted overdue → soonest → undated, one-tap completion with undo (TASKS-006),
@@ -20,12 +19,6 @@ const {
   complete,
   saveTask,
   deleteTask,
-  completedTasks,
-  completedLoaded,
-  completedPending,
-  completedError,
-  loadCompleted,
-  reopen,
   offline,
   pendingCompletions,
   syncing,
@@ -61,26 +54,13 @@ const memberNames = computed(() => new Map(members.value.map(m => [m.id, m.displ
 const counts = computed(() => countByStatus(tasks.value, facets.value, today.value))
 const narrowed = computed(() => activeFilters.value.length > 0 || facets.value.query.trim() !== '')
 
-const showingCompleted = computed(() => status.value === 'completed')
-const visibleTasks = computed(() => {
-  if (status.value === 'completed') {
-    return completedTasks.value.filter(task => matchesFacets(task, facets.value))
-  }
-  return filterTasks(tasks.value, status.value, facets.value, today.value)
-})
+const visibleTasks = computed(() => filterTasks(tasks.value, status.value, facets.value, today.value))
 
 // Grouped under room/category headings (FB-003, D39); one unnamed group when not grouping.
 const taskGroups = computed(() => groupTasks(visibleTasks.value, groupBy.value))
 const noGroupName = computed(() => (groupBy.value === 'room' ? 'No room' : 'No category'))
 
-// The Done tab loads completed tasks the first time it is shown.
-watch(status, (value) => {
-  if (value === 'completed' && !completedLoaded.value) {
-    void loadCompleted()
-  }
-}, { immediate: true })
-
-const loading = computed(() => (showingCompleted.value ? completedPending.value && !completedLoaded.value : pending.value && !tasks.value.length))
+const loading = computed(() => pending.value && !tasks.value.length)
 
 const emptyMessage = computed(() => {
   if (narrowed.value) {
@@ -99,11 +79,6 @@ const emptyMessage = computed(() => {
       return {
         title: 'Nothing overdue',
         description: 'You are all caught up.',
-      }
-    case 'completed':
-      return {
-        title: 'No completed tasks yet',
-        description: 'One-time tasks you tick off show here. Repeating tasks move to their next date instead.',
       }
     default:
       return {
@@ -151,9 +126,6 @@ watch([() => route.query.task, tasks], ([taskId]) => {
 
 async function onListsChanged() {
   await refresh()
-  if (completedLoaded.value) {
-    await loadCompleted()
-  }
 }
 </script>
 
@@ -189,9 +161,7 @@ async function onListsChanged() {
 
     <ListSkeleton v-if="loading" label="Loading tasks" leading="circle" trailing />
 
-    <LoadError v-else-if="error && !showingCompleted" what="your tasks" @retry="refresh()" />
-
-    <LoadError v-else-if="completedError && !completedLoaded && showingCompleted" what="completed tasks" @retry="loadCompleted()" />
+    <LoadError v-else-if="error" what="your tasks" @retry="refresh()" />
 
     <EmptyState v-else-if="!visibleTasks.length" :title="emptyMessage.title" :description="emptyMessage.description">
       <ListChecksIcon />
@@ -203,16 +173,14 @@ async function onListsChanged() {
     </EmptyState>
 
     <!-- One bordered box with dividers between rows (docs/05: separators, not cards). -->
-    <ul v-else-if="groupBy === 'none'" :aria-label="showingCompleted ? 'Completed tasks' : 'Tasks'" class="overflow-hidden rounded-lg border border-foreground/20 bg-card shadow-xs">
+    <ul v-else-if="groupBy === 'none'" aria-label="Tasks" class="overflow-hidden rounded-lg border border-foreground/20 bg-card shadow-xs">
       <TaskRow
         v-for="task in visibleTasks"
         :key="task.id"
         :task="task"
         :today="today"
         :assignee-name="task.assignedTo ? memberNames.get(task.assignedTo) : null"
-        :done-text="task.completedAt ? doneLabel(task.completedAt, timezone, today) : null"
         @complete="complete(task)"
-        @reopen="reopen(task)"
         @open="openTask(task)"
       />
     </ul>
@@ -240,10 +208,8 @@ async function onListsChanged() {
             :today="today"
             :grouped-by="groupBy"
             :assignee-name="task.assignedTo ? memberNames.get(task.assignedTo) : null"
-            :done-text="task.completedAt ? doneLabel(task.completedAt, timezone, today) : null"
-            @complete="complete(task)"
-            @reopen="reopen(task)"
-            @open="openTask(task)"
+                @complete="complete(task)"
+                @open="openTask(task)"
           />
         </ul>
       </section>

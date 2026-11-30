@@ -10,7 +10,8 @@ import type { Database } from '~~/types/database.types'
  * check decide (no service role). Undo is the `uncomplete_task` RPC, called directly by the client.
  *
  * Body: { expectedDueDate?: 'YYYY-MM-DD' | null }  →  200 { completionId, dueDate, completedAt, lastCompletedAt }
- * Errors: 400 invalid input, 401 signed out, 404 task not visible, 409 already completed / due date changed.
+ * One-time tasks are deleted (FB-004, D40; completionId null); recurring ones move to their next due date.
+ * Errors: 400 invalid input, 401 signed out, 404 task not visible or already done, 409 due date changed.
  */
 export default defineEventHandler(async (event) => {
   const id = v.safeParse(taskIdSchema, getRouterParam(event, 'id'))

@@ -19,6 +19,8 @@ export const taskCompletionOpSchema = v.object({
   expectedDueDate: v.nullable(v.string()),
   /** When it was ticked (ISO instant). */
   queuedAt: v.string(),
+  /** A one-time task: completing deletes it (D40), so "already gone" (404) means done. */
+  oneTime: v.optional(v.boolean()),
 })
 
 export type TaskCompletionOp = v.InferOutput<typeof taskCompletionOpSchema>
@@ -56,11 +58,16 @@ export const tasksSnapshotSchema = v.object({
  * Outcome of a completion request from its HTTP status (undefined = no response at all). 401 is kept for later:
  * the session expired while offline and the queue waits for sign-in instead of losing the completion.
  */
-export function classifyCompletion(status: number | undefined): OpOutcome {
+export function classifyCompletion(status: number | undefined, oneTime = false): OpOutcome {
   if (status === undefined || status === 0 || status === 401) {
     return 'network'
   }
   if (status >= 200 && status < 300) {
+    return 'done'
+  }
+  // One-time tasks are deleted when completed (D40): gone is what we wanted, whether our own earlier attempt
+  // (response lost) or someone else did it.
+  if (oneTime && status === 404) {
     return 'done'
   }
   if (status === 404 || status === 409) {

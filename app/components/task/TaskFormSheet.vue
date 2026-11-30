@@ -188,8 +188,8 @@ function remove() {
 <template>
   <ResponsiveSheet v-model:open="open" :title="isEdit ? 'Edit task' : 'New task'" :prevent-auto-focus="isEdit">
     <form class="space-y-4 pb-1" novalidate @submit.prevent="submit">
-      <!-- Editing: last completion and history first (TASKS-010). -->
-      <TaskHistory v-if="props.task" :task-id="props.task.id" :members="props.members" :timezone="props.timezone" :today="props.today" />
+      <!-- Editing a repeating task: when it was last done (no history list, D40). -->
+      <TaskHistory v-if="props.task && props.task.kind === 'recurring'" :task-id="props.task.id" :members="props.members" :timezone="props.timezone" :today="props.today" />
 
       <FormField
         id="task-title"

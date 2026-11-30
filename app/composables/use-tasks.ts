@@ -6,7 +6,7 @@ import { dueLabel, sortTasks } from '#shared/task-list'
 import { taskErrorMessage, type QuickAddTaskInput, type TaskFormColumns } from '#shared/validation/task'
 import { tasksSnapshotSchema, type TaskCompletionOp } from '#shared/task-outbox'
 
-/** A row of the task list. Open tasks, or (Done tab) completed one-time tasks with `completedAt` set. */
+/** A row of the task list (open tasks only; completed one-time tasks are deleted, D40). */
 export interface TaskListItem {
   id: string
   title: string
@@ -33,7 +33,8 @@ export interface TaskListItem {
 }
 
 interface CompleteResponse {
-  completionId: string
+  /** Null for one-time tasks (deleted, D40). */
+  completionId: string | null
   dueDate: string | null
   completedAt: string | null
   lastCompletedAt: string | null
@@ -88,9 +89,6 @@ function toItem(row: TaskRow): TaskListItem {
   }
 }
 
-/** Most recent completed one-time tasks loaded for the Done tab. */
-const COMPLETED_LIMIT = 200
-
 /** Error code from a failed $fetch to our API (statusMessage carries the stable code, e.g. `stale_due_date`). */
 function apiErrorCode(error: unknown): string | undefined {
   const e = error as { data?: { statusMessage?: string }, statusMessage?: string } | null
@@ -98,8 +96,8 @@ function apiErrorCode(error: unknown): string | undefined {
 }
 
 /**
- * The household's open tasks, sorted (overdue → soonest → undated), with quick add and one-tap completion,
- * plus the completed one-time tasks for the Done tab (loaded on demand, newest first).
+ * The household's open tasks, sorted (overdue → soonest → undated), with quick add and one-tap completion.
+ * There is no Done tab (FB-004, D40): completing a one-time task deletes it.
  * Reads and writes go straight to Supabase under RLS; completion goes through POST /api/tasks/:id/complete
  * (next due date in the household timezone). Updates are optimistic and rolled back on failure.
  *
@@ -185,43 +183,6 @@ export function useTasks() {
     ...pendingAdds.value,
   ]))
 
-  // Done tab: completed one-time tasks, fetched when first shown (TASKS-009).
-  const completed = ref<TaskListItem[]>([])
-  const completedLoaded = ref(false)
-  const completedPending = ref(false)
-  const completedError = ref(false)
-  const completedTasks = computed(() =>
-    completed.value
-      .filter(t => !hiddenIds.value.has(t.id))
-      .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? '')),
-  )
-
-  async function loadCompleted() {
-    if (!householdId.value) {
-      return
-    }
-    completedPending.value = true
-    const { data: rows, error: queryError } = await supabase
-      .from('tasks')
-      .select(TASK_COLUMNS)
-      .eq('household_id', householdId.value)
-      .not('completed_at', 'is', null)
-      .order('completed_at', { ascending: false })
-      .limit(COMPLETED_LIMIT)
-    completedPending.value = false
-    completedError.value = Boolean(queryError)
-    if (queryError) {
-      return
-    }
-    completed.value = rows.map(toItem)
-    completedLoaded.value = true
-  }
-
-  function replaceCompleted(id: string, next: TaskListItem | null) {
-    const rest = completed.value.filter(t => t.id !== id)
-    completed.value = next ? [...rest, next] : rest
-  }
-
   if (import.meta.client) {
     // Keep the device copy current (PWA-008): open tasks as shown, with the household timezone once it is known.
     watch([() => data.value, () => household.value?.timezone], () => {
@@ -249,11 +210,8 @@ export function useTasks() {
       if (document.visibilityState === 'visible') {
         // The other member may have changed things: refresh when the app comes back to the foreground.
         void refresh()
-        if (completedLoaded.value) {
-          void loadCompleted()
-        }
       } else {
-        // Leaving the app ends the undo window: delete now rather than risk the request never being sent.
+        // Leaving the app ends the undo window: delete / complete now rather than risk the request never being sent.
         flushDeletes()
       }
     })
@@ -310,17 +268,16 @@ export function useTasks() {
     return true
   }
 
-  /** Undo the completion just made (restores the row; recurring: previous due date). */
-  async function undo(before: TaskListItem, completionId: string) {
+  /** Undo a repeating task's completion (restores the previous due date and "Last done"). */
+  async function undo(before: TaskListItem, completionId: string | null) {
     const { data: restored, error: undoError } = await supabase
-      .rpc('uncomplete_task', { p_task_id: before.id, p_completion_id: completionId })
+      .rpc('uncomplete_task', { p_task_id: before.id, p_completion_id: completionId ?? undefined })
       .single()
     if (undoError || !restored) {
       toast.error(taskErrorMessage(undoError?.message))
       await refresh()
       return
     }
-    replaceCompleted(before.id, null)
     replace(before.id, {
       ...before,
       dueDate: restored.due_date,
@@ -329,27 +286,32 @@ export function useTasks() {
     })
   }
 
-  /** One tap: one-time tasks leave the list; recurring ones move to their next due date. Undo from the toast. */
+  /**
+   * One tap. One-time tasks are deleted when completed (FB-004, D40): the row leaves at once and the completion is
+   * sent when the undo window ends, like Delete. Repeating tasks move to their next due date at once; Undo restores it.
+   */
   async function complete(task: TaskListItem) {
     if (task.pending) {
       return
     }
     const before = { ...task }
+    const op: TaskCompletionOp = {
+      taskId: task.id,
+      expectedDueDate: task.dueDate,
+      queuedAt: new Date().toISOString(),
+      oneTime: task.kind === 'one_time',
+    }
+    if (task.kind === 'one_time') {
+      completeOneTime(before, op)
+      return
+    }
     // Optimistic: same rule as the server (completion day in the household timezone + interval).
-    if (task.kind === 'recurring' && task.recurrenceUnit && task.recurrenceInterval) {
+    if (task.recurrenceUnit && task.recurrenceInterval) {
       replace(task.id, {
         ...task,
         dueDate: nextDueDate(today.value, task.recurrenceUnit, task.recurrenceInterval),
         lastCompletedAt: new Date().toISOString(),
       })
-    } else {
-      replace(task.id, null)
-    }
-
-    const op: TaskCompletionOp = {
-      taskId: task.id,
-      expectedDueDate: task.dueDate,
-      queuedAt: new Date().toISOString(),
     }
     // Offline, or earlier completions still queued (order matters): queue it.
     if (offline.value || outbox.hasPending.value) {
@@ -380,22 +342,13 @@ export function useTasks() {
       return
     }
 
-    let message = `Completed “${task.title}”`
-    if (task.kind === 'one_time' && completedLoaded.value) {
-      replaceCompleted(task.id, {
-        ...before,
-        completedAt: result.completedAt,
-      })
-    }
-    if (task.kind === 'recurring') {
-      replace(task.id, {
-        ...before,
-        dueDate: result.dueDate,
-        lastCompletedAt: result.lastCompletedAt,
-      })
-      const next = dueLabel(result.dueDate, today.value)
-      message = next ? `“${task.title}” is next ${next.description.replace(/^Due /, 'due ')}` : message
-    }
+    replace(task.id, {
+      ...before,
+      dueDate: result.dueDate,
+      lastCompletedAt: result.lastCompletedAt,
+    })
+    const next = dueLabel(result.dueDate, today.value)
+    const message = next ? `“${task.title}” is next ${next.description.replace(/^Due /, 'due ')}` : `Completed “${task.title}”`
     toast.success(message, {
       // Long enough to notice a mis-tap and undo it.
       duration: UNDO_TOAST_MS,
@@ -406,6 +359,65 @@ export function useTasks() {
         },
       },
     })
+  }
+
+  // One-time completions waiting for their undo window to end (like deletes); the rows stay hidden meanwhile.
+  const pendingCompletes = new Map<string, { timer: ReturnType<typeof setTimeout>, before: TaskListItem, op: TaskCompletionOp }>()
+
+  function unhide(id: string) {
+    const next = new Set(hiddenIds.value)
+    next.delete(id)
+    hiddenIds.value = next
+  }
+
+  function completeOneTime(before: TaskListItem, op: TaskCompletionOp) {
+    // Offline (or earlier completions queued): nothing to wait for, queue it now; Undo takes it back out.
+    if (offline.value || outbox.hasPending.value) {
+      replace(before.id, null)
+      completeOffline(before, op)
+      return
+    }
+    hiddenIds.value = new Set([...hiddenIds.value, before.id])
+    pendingCompletes.set(before.id, {
+      timer: setTimeout(() => void sendOneTime(before.id), UNDO_TOAST_MS),
+      before,
+      op,
+    })
+    toast.success(`Completed “${before.title}”`, {
+      duration: UNDO_TOAST_MS,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          const entry = pendingCompletes.get(before.id)
+          if (entry) {
+            clearTimeout(entry.timer)
+            pendingCompletes.delete(before.id)
+            unhide(before.id)
+          }
+        },
+      },
+    })
+  }
+
+  /** The undo window ended: complete (= delete) it on the server, or queue it if the connection is gone. */
+  async function sendOneTime(id: string) {
+    const entry = pendingCompletes.get(id)
+    if (!entry) {
+      return
+    }
+    pendingCompletes.delete(id)
+    const outcome = await outbox.send(entry.op)
+    if (outcome === 'failed') {
+      unhide(id)
+      toast.error(`Could not complete “${entry.before.title}”. Please try again.`)
+      return
+    }
+    replace(id, null)
+    unhide(id)
+    if (outcome === 'skipped') {
+      // Someone else completed or changed it first: show the server's list.
+      void refresh()
+    }
   }
 
   /**
@@ -422,7 +434,7 @@ export function useTasks() {
           if (outbox.cancel(queued => queued.taskId === op.taskId && queued.queuedAt === op.queuedAt)) {
             replace(before.id, before)
           } else {
-            toast('Already synced. Reopen it from the Done tab if needed.')
+            toast('Already synced; it can no longer be undone.')
           }
         },
       },
@@ -446,35 +458,8 @@ export function useTasks() {
         ? 'That person is no longer in the household.'
         : 'Could not save the task. Please try again.'
     }
-    const item = toItem(row)
-    if (item.completedAt) {
-      replaceCompleted(item.id, item)
-    } else {
-      replace(item.id, item)
-    }
+    replace(row.id, toItem(row))
     return null
-  }
-
-  /** Done tab: un-tick a completed one-time task to reopen it (removes its latest completion). */
-  async function reopen(task: TaskListItem) {
-    if (offline.value) {
-      toast(NEEDS_CONNECTION)
-      return
-    }
-    const before = { ...task }
-    replaceCompleted(task.id, null)
-    replace(task.id, {
-      ...task,
-      completedAt: null,
-    })
-    const { error: reopenError } = await supabase.rpc('uncomplete_task', { p_task_id: task.id }).single()
-    if (reopenError) {
-      replace(task.id, null)
-      replaceCompleted(task.id, before)
-      toast.error(taskErrorMessage(reopenError.message))
-      return
-    }
-    toast(`Reopened “${task.title}”`)
   }
 
   async function deleteNow(id: string) {
@@ -484,23 +469,27 @@ export function useTasks() {
       toast.error('Could not delete the task.')
     } else {
       replace(id, null)
-      replaceCompleted(id, null)
     }
     const next = new Set(hiddenIds.value)
     next.delete(id)
     hiddenIds.value = next
   }
 
+  /** Ends every undo window now (app backgrounded / page left): pending deletes and one-time completions are sent. */
   function flushDeletes() {
     for (const [id, timer] of pendingDeletes) {
       clearTimeout(timer)
       void deleteNow(id)
     }
+    for (const [id, entry] of pendingCompletes) {
+      clearTimeout(entry.timer)
+      void sendOneTime(id)
+    }
   }
 
   /**
-   * Delete with undo (features/TASKS.md §10): the row disappears at once, the delete (which also removes the
-   * task's history) runs when the undo window ends, so Undo loses nothing.
+   * Delete with undo (features/TASKS.md §10): the row disappears at once, the delete runs when the undo window
+   * ends, so Undo loses nothing.
    */
   function deleteTask(task: TaskListItem) {
     if (offline.value) {
@@ -534,12 +523,6 @@ export function useTasks() {
     complete,
     saveTask,
     deleteTask,
-    completedTasks,
-    completedLoaded,
-    completedPending,
-    completedError,
-    loadCompleted,
-    reopen,
     timezone,
     /** No connection to the server: completions are queued, other changes need the connection. */
     offline,

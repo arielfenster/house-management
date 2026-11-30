@@ -36,11 +36,12 @@ describe('completeTask', () => {
     expect(result).toMatchObject({ ok: true, dueDate: addInterval(localToday('UTC'), 'week', 1) })
   })
 
-  it('one-time: completes and reports completedAt', async () => {
+  it('one-time: completes (deletes the task, D40) and reports completedAt', async () => {
     const id = await createTask(w.a1, w.householdA, { due_date: isoDate(3) })
     const result = await completeTask(w.a1.client, id, undefined)
-    expect(result).toMatchObject({ ok: true, dueDate: isoDate(3) })
+    expect(result).toMatchObject({ ok: true, dueDate: isoDate(3), completionId: null })
     expect(result.ok && result.completedAt).toBeTruthy()
+    expect((await adminClient().from('tasks').select('id').eq('id', id)).data).toEqual([])
   })
 
   it('409 when the due date the user saw is out of date (someone completed it first)', async () => {
@@ -49,10 +50,10 @@ describe('completeTask', () => {
     expect(await completeTask(w.a2.client, id, isoDate(0))).toEqual({ ok: false, status: 409, code: 'stale_due_date' })
   })
 
-  it('409 when a one-time task is already completed', async () => {
+  it('404 when a one-time task was already completed (it is gone)', async () => {
     const id = await createTask(w.a1, w.householdA)
     await completeTask(w.a1.client, id, null)
-    expect(await completeTask(w.a2.client, id, null)).toEqual({ ok: false, status: 409, code: 'already_completed' })
+    expect(await completeTask(w.a2.client, id, null)).toEqual({ ok: false, status: 404, code: 'task_not_found' })
   })
 
   it('404 for tasks the caller cannot see (other household, private) or that do not exist', async () => {
@@ -69,7 +70,7 @@ describe('completeTask', () => {
     const id = await createTask(w.a1, w.householdA, { kind: 'recurring', recurrence_unit: 'month', recurrence_interval: 1, due_date: isoDate(-2) })
     const result = await completeTask(w.a1.client, id, isoDate(-2))
     expect(result.ok).toBe(true)
-    const undo = await w.a1.client.rpc('uncomplete_task', { p_task_id: id, p_completion_id: result.ok ? result.completionId : undefined }).single()
+    const undo = await w.a1.client.rpc('uncomplete_task', { p_task_id: id, p_completion_id: (result.ok && result.completionId) || undefined }).single()
     expect(undo.data).toEqual({ due_date: isoDate(-2), completed_at: null, last_completed_at: null })
   })
 })

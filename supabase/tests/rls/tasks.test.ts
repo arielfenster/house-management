@@ -72,8 +72,8 @@ describe('2. private vs shared tasks', () => {
   })
 
   it("A1's private task (and its history) is invisible and untouchable for A2", async () => {
-    const id = await createTask(w.a1, w.householdA, { visibility: 'private' })
-    await w.a1.client.rpc('complete_task', { p_task_id: id })
+    const id = await createTask(w.a1, w.householdA, { visibility: 'private', kind: 'recurring', recurrence_unit: 'week', recurrence_interval: 1, due_date: isoDate() })
+    await w.a1.client.rpc('complete_task', { p_task_id: id, p_expected_due_date: isoDate(), p_next_due_date: isoDate(7) })
     expect(await visibleTo(w.a1.client, id)).toBe(true)
     expect(await visibleTo(w.a2.client, id)).toBe(false)
     expect((await w.a1.client.from('task_completions').select('id').eq('task_id', id)).data).toHaveLength(1)
@@ -154,10 +154,10 @@ describe('6. no spoofing, fixed ownership', () => {
   })
 
   it('completions cannot be written directly (RPC only)', async () => {
-    const id = await createTask(w.a1, w.householdA)
+    const id = await createTask(w.a1, w.householdA, { kind: 'recurring', recurrence_unit: 'week', recurrence_interval: 1, due_date: isoDate() })
     const insert = await w.a1.client.from('task_completions').insert({ task_id: id, household_id: w.householdA })
     expect(insert.error?.code).toBe('42501')
-    await w.a1.client.rpc('complete_task', { p_task_id: id })
+    await w.a1.client.rpc('complete_task', { p_task_id: id, p_expected_due_date: isoDate(), p_next_due_date: isoDate(7) })
     expect((await w.a1.client.from('task_completions').delete().eq('task_id', id)).error?.code).toBe('42501')
     expect((await w.a1.client.from('task_completions').update({ completed_by: w.a2.id }).eq('task_id', id)).error?.code).toBe('42501')
   })
@@ -169,11 +169,12 @@ describe('10. completion RPCs refuse tasks the caller cannot see', () => {
     const args = { p_task_id: shared, p_expected_due_date: isoDate(), p_next_due_date: isoDate(7) }
     expect((await w.b1.client.rpc('complete_task', args)).error?.message).toBe('task_not_found')
 
-    const priv = await createTask(w.a1, w.householdA, { visibility: 'private' })
-    expect((await w.a2.client.rpc('complete_task', { p_task_id: priv })).error?.message).toBe('task_not_found')
+    const priv = await createTask(w.a1, w.householdA, { visibility: 'private', kind: 'recurring', recurrence_unit: 'week', recurrence_interval: 1, due_date: isoDate() })
+    const privArgs = { p_task_id: priv, p_expected_due_date: isoDate(), p_next_due_date: isoDate(7) }
+    expect((await w.a2.client.rpc('complete_task', privArgs)).error?.message).toBe('task_not_found')
 
     await w.a1.client.rpc('complete_task', args)
-    await w.a1.client.rpc('complete_task', { p_task_id: priv })
+    await w.a1.client.rpc('complete_task', privArgs)
     expect((await w.b1.client.rpc('uncomplete_task', { p_task_id: shared })).error?.message).toBe('task_not_found')
     expect((await w.a2.client.rpc('uncomplete_task', { p_task_id: priv })).error?.message).toBe('task_not_found')
 

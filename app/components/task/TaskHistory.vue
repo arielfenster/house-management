@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ChevronDownIcon, HistoryIcon } from '@lucide/vue'
+import { HistoryIcon } from '@lucide/vue'
 import type { HouseholdMember } from '~/composables/use-household-members'
 import { describeCompletion, type CompletionTiming } from '#shared/task-list'
 
-// Last completion + expandable completion history of one task (features/TASKS.md §6, TASKS-010).
-// RLS shows the history to whoever can see the task.
+// "Last done" of a repeating task (features/TASKS.md §6). No history list (FB-004, D40): only the latest
+// completions are kept. RLS shows them to whoever can see the task.
 const props = defineProps<{
   taskId: string
   members: HouseholdMember[]
@@ -19,14 +19,11 @@ interface Entry {
   dueDateAtCompletion: string | null
 }
 
-/** Enough for "last done" and a useful history; older entries stay in the database. */
-const HISTORY_LIMIT = 50
 
 const supabase = useSupabaseClient()
 const entries = ref<Entry[]>([])
 const loading = ref(true)
 const failed = ref(false)
-const expanded = ref(false)
 
 async function load() {
   loading.value = true
@@ -36,7 +33,7 @@ async function load() {
     .select('id, completed_at, completed_by, due_date_at_completion')
     .eq('task_id', props.taskId)
     .order('completed_at', { ascending: false })
-    .limit(HISTORY_LIMIT)
+    .limit(1)
   loading.value = false
   if (error) {
     failed.value = true
@@ -51,7 +48,6 @@ async function load() {
 }
 
 watch(() => props.taskId, () => {
-  expanded.value = false
   void load()
 }, { immediate: true })
 
@@ -78,12 +74,12 @@ const TIMING_CLASS: Record<CompletionTiming, string> = {
 </script>
 
 <template>
-  <section class="rounded-lg bg-muted/60 px-3 py-2.5 text-sm" aria-label="Completion history">
+  <section class="rounded-lg bg-muted/60 px-3 py-2.5 text-sm" aria-label="Last done">
     <p v-if="loading" class="text-muted-foreground">
-      Loading history…
+      Loading…
     </p>
     <p v-else-if="failed" class="text-muted-foreground">
-      Could not load the history.
+      Could not load when it was last done.
     </p>
     <p v-else-if="!last" class="flex items-center gap-2 text-muted-foreground">
       <HistoryIcon class="size-4 shrink-0" aria-hidden="true" />
@@ -97,27 +93,7 @@ const TIMING_CLASS: Record<CompletionTiming, string> = {
           by <span dir="auto">{{ last.who }}</span>
           <span v-if="last.timingText" :class="last.timing ? TIMING_CLASS[last.timing] : ''"> · {{ last.timingText }}</span>
         </p>
-        <Button
-          v-if="described.length > 1"
-          type="button"
-          variant="ghost"
-          size="xs"
-          class="shrink-0"
-          :aria-expanded="expanded"
-          aria-controls="task-history-list"
-          @click="expanded = !expanded"
-        >
-          History ({{ described.length }})
-          <ChevronDownIcon class="size-3.5 transition-transform" :class="{ 'rotate-180': expanded }" aria-hidden="true" />
-        </Button>
       </div>
-      <ol v-if="expanded" id="task-history-list" class="mt-2 space-y-1 border-t border-foreground/10 pt-2">
-        <li v-for="entry in described" :key="entry.id" class="flex items-baseline gap-2 text-xs">
-          <span class="w-24 shrink-0 font-medium">{{ entry.date }}</span>
-          <span class="min-w-0 flex-1 truncate" dir="auto">{{ entry.who }}</span>
-          <span v-if="entry.timingText" class="shrink-0" :class="entry.timing ? TIMING_CLASS[entry.timing] : ''">{{ entry.timingText }}</span>
-        </li>
-      </ol>
     </template>
   </section>
 </template>
