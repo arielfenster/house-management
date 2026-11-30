@@ -85,3 +85,36 @@ test('reminder defaults, upcoming reminders and the per-task override', async ({
     await deleteUser(user.email)
   }
 })
+
+test('due time with an hour reminder (FB-006): shown on the row and as the upcoming reminder time', async ({ page }, testInfo) => {
+  const user = newUser(`notif-time-${testInfo.project.name}`)
+  try {
+    await signUpWithHousehold(page, user)
+
+    await page.getByLabel('Quick add a task').fill('Pick up the dry cleaning')
+    await page.getByRole('button', { name: 'New task' }).click()
+    const sheet = page.getByRole('dialog', { name: 'New task' })
+    await sheet.getByRole('button', { name: 'Tomorrow' }).click()
+    await sheet.getByLabel('Time').fill('18:30')
+    await sheet.getByLabel('Remind me').selectOption({ label: '3 hours before' })
+    await sheet.getByRole('button', { name: 'Add task' }).click()
+    await expect(sheet).toBeHidden()
+
+    const row = page.getByRole('list', { name: 'Tasks' }).getByRole('listitem').filter({ hasText: 'Pick up the dry cleaning' })
+    await expect(row).toContainText('Tomorrow 18:30')
+
+    // Saved: the form shows the time and the hour reminder.
+    await row.getByRole('button', { name: /Pick up the dry cleaning/ }).click()
+    const edit = page.getByRole('dialog', { name: 'Edit task' })
+    await expect(edit.getByLabel('Time')).toHaveValue('18:30')
+    await expect(edit.getByLabel('Remind me').locator('option:checked')).toHaveText('3 hours before')
+    await page.keyboard.press('Escape')
+
+    await page.goto(ROUTES.notifications)
+    await waitForHydration(page)
+    const upcoming = page.getByRole('list', { name: 'Upcoming reminders' })
+    await expect(upcoming.getByRole('listitem').filter({ hasText: 'Pick up the dry cleaning' })).toContainText('15:30')
+  } finally {
+    await deleteUser(user.email)
+  }
+})

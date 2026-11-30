@@ -301,14 +301,14 @@ isOneToOne: false
                   ]
                 },"tasks": {
                   Row: {
-                    "assigned_to": string | null,"category_id": string | null,"completed_at": string | null,"created_at": string,"created_by": string | null,"description": string | null,"due_date": string | null,"household_id": string,"id": string,"kind": string,"last_completed_at": string | null,"recurrence_interval": number | null,"recurrence_unit": string | null,"remind_days_before": number | null,"room_id": string | null,"title": string,"updated_at": string,"visibility": string
+                    "assigned_to": string | null,"category_id": string | null,"completed_at": string | null,"created_at": string,"created_by": string | null,"description": string | null,"due_date": string | null,"due_time": string | null,"household_id": string,"id": string,"kind": string,"last_completed_at": string | null,"recurrence_interval": number | null,"recurrence_unit": string | null,"remind_days_before": number | null,"remind_hours_before": number | null,"room_id": string | null,"title": string,"updated_at": string,"visibility": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assigned_to"?: string | null,"category_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"due_date"?: string | null,"household_id": string,"id"?: string,"kind": string,"last_completed_at"?: string | null,"recurrence_interval"?: number | null,"recurrence_unit"?: string | null,"remind_days_before"?: number | null,"room_id"?: string | null,"title": string,"updated_at"?: string,"visibility"?: string
+                    "assigned_to"?: string | null,"category_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"due_date"?: string | null,"due_time"?: string | null,"household_id": string,"id"?: string,"kind": string,"last_completed_at"?: string | null,"recurrence_interval"?: number | null,"recurrence_unit"?: string | null,"remind_days_before"?: number | null,"remind_hours_before"?: number | null,"room_id"?: string | null,"title": string,"updated_at"?: string,"visibility"?: string
                   }
                   Update: {
-                    "assigned_to"?: string | null,"category_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"due_date"?: string | null,"household_id"?: string,"id"?: string,"kind"?: string,"last_completed_at"?: string | null,"recurrence_interval"?: number | null,"recurrence_unit"?: string | null,"remind_days_before"?: number | null,"room_id"?: string | null,"title"?: string,"updated_at"?: string,"visibility"?: string
+                    "assigned_to"?: string | null,"category_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"due_date"?: string | null,"due_time"?: string | null,"household_id"?: string,"id"?: string,"kind"?: string,"last_completed_at"?: string | null,"recurrence_interval"?: number | null,"recurrence_unit"?: string | null,"remind_days_before"?: number | null,"remind_hours_before"?: number | null,"room_id"?: string | null,"title"?: string,"updated_at"?: string,"visibility"?: string
                   }
                   Relationships: [
                     {

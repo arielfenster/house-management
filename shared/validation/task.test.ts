@@ -11,10 +11,12 @@ function form(overrides: Partial<TaskFormValues> = {}): TaskFormValues {
     description: '',
     kind: 'one_time',
     dueDate: '',
+    dueTime: '',
     recurrenceInterval: '1',
     recurrenceUnit: 'week',
     assignedTo: '',
     remindDaysBefore: '',
+    remindHoursBefore: '',
     categoryId: '',
     roomId: '',
     ...overrides,
@@ -86,10 +88,12 @@ describe('taskFormToColumns', () => {
       description: null,
       kind: 'one_time',
       due_date: '2026-12-01',
+      due_time: null,
       recurrence_unit: null,
       recurrence_interval: null,
       assigned_to: null,
       remind_days_before: null,
+      remind_hours_before: null,
       category_id: null,
       room_id: null,
     })
@@ -139,5 +143,18 @@ describe('category / room', () => {
     expect(v.parse(taskListNameSchema, 'מרפסת')).toBe('מרפסת')
     expect(v.safeParse(taskListNameSchema, '   ').success).toBe(false)
     expect(v.safeParse(taskListNameSchema, 'x'.repeat(51)).success).toBe(false)
+  })
+
+  it('due time and hour reminders (FB-006): time only with a date, hours only with a time', () => {
+    const timed = v.parse(taskFormSchema, form({ dueDate: '2026-12-01', dueTime: '18:30', remindHoursBefore: '3', remindDaysBefore: '2' }))
+    expect(taskFormToColumns(timed)).toMatchObject({ due_time: '18:30', remind_hours_before: 3, remind_days_before: null })
+    const daysWithTime = v.parse(taskFormSchema, form({ dueDate: '2026-12-01', dueTime: '18:30', remindDaysBefore: '2' }))
+    expect(taskFormToColumns(daysWithTime)).toMatchObject({ due_time: '18:30', remind_hours_before: null, remind_days_before: 2 })
+    const noTime = v.parse(taskFormSchema, form({ dueDate: '2026-12-01', remindHoursBefore: '3' }))
+    expect(taskFormToColumns(noTime)).toMatchObject({ due_time: null, remind_hours_before: null })
+    const undated = v.parse(taskFormSchema, form({ dueTime: '09:00' }))
+    expect(taskFormToColumns(undated).due_time).toBeNull()
+    expect(errors(form({ dueDate: '2026-12-01', dueTime: '25:00' }))).toHaveProperty('dueTime')
+    expect(errors(form({ dueDate: '2026-12-01', dueTime: '10:00', remindHoursBefore: '49' }))).toHaveProperty('remindHoursBefore')
   })
 })

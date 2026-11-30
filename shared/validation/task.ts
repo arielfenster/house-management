@@ -75,6 +75,13 @@ export const taskFormSchema = v.pipe(
       v.check(text => text === '' || isValidIsoDate(text), 'Enter a valid date.'),
       v.transform(text => text || null),
     ),
+    // Optional time of day (FB-006): '' = none; else HH:MM.
+    dueTime: v.pipe(
+      v.string(),
+      v.trim(),
+      v.check(text => text === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(text), 'Enter a valid time.'),
+      v.transform(text => text || null),
+    ),
     recurrenceInterval: v.pipe(
       v.string(),
       v.trim(),
@@ -86,6 +93,12 @@ export const taskFormSchema = v.pipe(
       v.string(),
       v.transform(text => (text === '' ? null : Number(text))),
       v.nullable(v.pipe(v.number(), v.integer('Choose when to be reminded.'), v.minValue(0), v.maxValue(60))),
+    ),
+    // Hours before the due time (FB-006); '' = not hour-based.
+    remindHoursBefore: v.pipe(
+      v.string(),
+      v.transform(text => (text === '' ? null : Number(text))),
+      v.nullable(v.pipe(v.number(), v.integer('Choose when to be reminded.'), v.minValue(1), v.maxValue(48))),
     ),
     assignedTo: v.pipe(
       v.string(),
@@ -117,11 +130,15 @@ export interface TaskFormValues {
   description: string
   kind: 'one_time' | 'recurring'
   dueDate: string
+  /** '' = no time; else HH:MM (FB-006). */
+  dueTime: string
   recurrenceInterval: string
   recurrenceUnit: RecurrenceUnit
   assignedTo: string
   /** '' = the member's default reminder timing; else days before as text. */
   remindDaysBefore: string
+  /** '' = not hour-based; else hours before the due time (needs one). Wins over `remindDaysBefore`. */
+  remindHoursBefore: string
   /** '' = None. */
   categoryId: string
   roomId: string
@@ -135,10 +152,12 @@ export interface TaskFormColumns {
   description: string | null
   kind: 'one_time' | 'recurring'
   due_date: string | null
+  due_time: string | null
   recurrence_unit: RecurrenceUnit | null
   recurrence_interval: number | null
   assigned_to: string | null
   remind_days_before: number | null
+  remind_hours_before: number | null
   category_id: string | null
   room_id: string | null
 }
@@ -150,11 +169,14 @@ export function taskFormToColumns(form: TaskFormOutput): TaskFormColumns {
     description: form.description,
     kind: form.kind,
     due_date: form.dueDate,
+    // A time only with a date; hour reminders only with a time (same rules as the table's checks).
+    due_time: form.dueDate ? form.dueTime : null,
     recurrence_unit: recurring ? form.recurrenceUnit : null,
     recurrence_interval: recurring ? form.recurrenceInterval : null,
     assigned_to: form.assignedTo,
     // Only dated tasks are reminded; an undated one-time task keeps no override.
-    remind_days_before: form.dueDate ? form.remindDaysBefore : null,
+    remind_days_before: form.dueDate && !(form.dueTime && form.remindHoursBefore) ? form.remindDaysBefore : null,
+    remind_hours_before: form.dueDate && form.dueTime ? form.remindHoursBefore : null,
     category_id: form.categoryId,
     room_id: form.roomId,
   }

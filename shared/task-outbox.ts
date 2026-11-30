@@ -33,6 +33,8 @@ const taskItemSchema = v.object({
   description: v.nullable(v.string()),
   kind: v.picklist(['one_time', 'recurring']),
   dueDate: v.nullable(v.string()),
+  // Added by FB-006: copies saved before it have no such field (read as null).
+  dueTime: v.optional(v.nullable(v.string()), null),
   recurrenceUnit: v.nullable(v.picklist(RECURRENCE_UNITS)),
   recurrenceInterval: v.nullable(v.number()),
   categoryId: v.nullable(v.string()),
@@ -41,6 +43,7 @@ const taskItemSchema = v.object({
   roomName: v.nullable(v.string()),
   assignedTo: v.nullable(v.string()),
   remindDaysBefore: v.nullable(v.number()),
+  remindHoursBefore: v.optional(v.nullable(v.number()), null),
   visibility: v.picklist(['private', 'shared']),
   createdBy: v.nullable(v.string()),
   lastCompletedAt: v.nullable(v.string()),

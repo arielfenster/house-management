@@ -6,6 +6,7 @@ import { isRecurrenceUnit, localToday, nextDueDate, type RecurrenceUnit } from '
 import { dueLabel, sortTasks } from '#shared/task-list'
 import { taskErrorMessage, type QuickAddTaskInput, type TaskFormColumns } from '#shared/validation/task'
 import { tasksSnapshotSchema, type TaskCompletionOp } from '#shared/task-outbox'
+import { normalizeTime } from '#shared/reminders'
 import { BULK_COLUMNS, taskCount, undoGroups, type BulkField } from '#shared/task-bulk'
 
 /** A row of the task list (open tasks only; completed one-time tasks are deleted, D40). */
@@ -15,6 +16,8 @@ export interface TaskListItem {
   description: string | null
   kind: 'one_time' | 'recurring'
   dueDate: string | null
+  /** Optional due time, `HH:MM` household-local (FB-006). */
+  dueTime: string | null
   recurrenceUnit: RecurrenceUnit | null
   recurrenceInterval: number | null
   categoryId: string | null
@@ -24,6 +27,8 @@ export interface TaskListItem {
   assignedTo: string | null
   /** Per-task reminder override in days (recurring tasks); null = the member's default (NOTIF-005). */
   remindDaysBefore: number | null
+  /** Hour-based reminder override (needs a due time, FB-006). */
+  remindHoursBefore: number | null
   visibility: 'private' | 'shared'
   createdBy: string | null
   lastCompletedAt: string | null
@@ -54,7 +59,7 @@ function bulkUpdate(field: BulkField, value: string | null): TaskUpdate {
   return update
 }
 
-const TASK_COLUMNS = 'id, title, description, kind, due_date, recurrence_unit, recurrence_interval, assigned_to, remind_days_before, visibility, created_by, category_id, room_id, last_completed_at, completed_at, created_at, task_categories(name), rooms(name)'
+const TASK_COLUMNS = 'id, title, description, kind, due_date, due_time, recurrence_unit, recurrence_interval, assigned_to, remind_days_before, remind_hours_before, visibility, created_by, category_id, room_id, last_completed_at, completed_at, created_at, task_categories(name), rooms(name)'
 
 interface TaskRow {
   id: string
@@ -62,10 +67,12 @@ interface TaskRow {
   description: string | null
   kind: string
   due_date: string | null
+  due_time: string | null
   recurrence_unit: string | null
   recurrence_interval: number | null
   assigned_to: string | null
   remind_days_before: number | null
+  remind_hours_before: number | null
   visibility: string
   created_by: string | null
   category_id: string | null
@@ -84,6 +91,7 @@ function toItem(row: TaskRow): TaskListItem {
     description: row.description,
     kind: row.kind === 'recurring' ? 'recurring' : 'one_time',
     dueDate: row.due_date,
+    dueTime: normalizeTime(row.due_time),
     recurrenceUnit: isRecurrenceUnit(row.recurrence_unit) ? row.recurrence_unit : null,
     recurrenceInterval: row.recurrence_interval,
     categoryId: row.category_id,
@@ -92,6 +100,7 @@ function toItem(row: TaskRow): TaskListItem {
     roomName: row.rooms?.name ?? null,
     assignedTo: row.assigned_to,
     remindDaysBefore: row.remind_days_before,
+    remindHoursBefore: row.remind_hours_before,
     visibility: row.visibility === 'private' ? 'private' : 'shared',
     createdBy: row.created_by,
     lastCompletedAt: row.last_completed_at,
@@ -249,6 +258,7 @@ export function useTasks() {
       description: null,
       kind: 'one_time',
       dueDate: null,
+      dueTime: null,
       recurrenceUnit: null,
       recurrenceInterval: null,
       categoryId: null,
@@ -257,6 +267,7 @@ export function useTasks() {
       roomName: null,
       assignedTo: null,
       remindDaysBefore: null,
+      remindHoursBefore: null,
       visibility: 'shared',
       createdBy: null,
       lastCompletedAt: null,

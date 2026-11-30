@@ -9,7 +9,7 @@ Small vertical slices, each deployed when usable. Checkbox progress lives **only
 | 2 Shopping | Fast shared list with sections, reorder, realtime | PHASE-02 | Use in the supermarket |
 | 3 Files | Upload/camera, groups, search, preview, delete | PHASE-03 | Receipts & manuals stored |
 | 4 Gift Cards | Household wallet: cards by access type, encrypted codes, show at the till, record spending / update balance, auto-delete at zero, household-shared | PHASE-04 | Gift cards ready at the till |
-| 5 Notifications | Push subscriptions, preferences, hourly reminder job, dedup | PHASE-05 | Reminders before due dates |
+| 5 Notifications | Push subscriptions, preferences, reminder job (hourly; every 15 min since FB-006), dedup | PHASE-05 | Reminders before due dates |
 | 6 PWA & Polish | Install polish, empty/loading/error states, a11y, e2e, optional offline | PHASE-06 | Installable app |
 | 7 Feedback | Requests from daily use: wrapped task titles, group by room/category, delete completed, bulk edit, finer reminders, gift cards without expiry | PHASE-07 | Fixes to what bothers us in daily use |
 

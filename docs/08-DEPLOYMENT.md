@@ -3,7 +3,7 @@
 ## Recommendation
 - **App:** Vercel (Nuxt/Nitro zero-config SSR, env var management, preview deploys, git-push deploys). Cloudflare/Netlify are viable alternatives; Vercel chosen for minimal ops.
 - **Backend:** Supabase hosted project (prod) + local Supabase stack (dev). Migrations applied with `supabase db push` from CI or manually after review.
-- **Scheduler:** Supabase **pg_cron + pg_net** → `POST https://<app>/api/cron/reminders` hourly with header `x-cron-secret`. Reason: Vercel Hobby cron is limited to once per day (±1 hour precision), which can't deliver reminders at each user's chosen hour; Vercel Pro cron or an external scheduler also work. Notes from docs: pg_net requests are fire-and-forget without retry (hourly cadence + idempotent log makes this fine); `cron.job_run_details` needs periodic cleanup (add a small cleanup job).
+- **Scheduler:** Supabase **pg_cron + pg_net** → `POST https://<app>/api/cron/reminders` every 15 minutes (hourly until FB-006) with header `x-cron-secret`. Reason: Vercel Hobby cron is limited to once per day (±1 hour precision), which can't deliver reminders at each user's chosen hour; Vercel Pro cron or an external scheduler also work. Notes from docs: pg_net requests are fire-and-forget without retry (hourly cadence + idempotent log makes this fine); `cron.job_run_details` needs periodic cleanup (add a small cleanup job).
 
 ## Production (FOUNDATION-014, 2026-11-28)
 | | |
@@ -68,7 +68,7 @@ The offline shell (`/offline-shell`, PWA-007) is prerendered during the build, s
 Create Supabase prod project; push migrations; apply the Auth settings above; create Vercel project; set env vars; deploy; confirm HTTPS (required for PWA/push). Verified: HTTPS with HSTS, `/` → `/login`, manifest and service worker served, functions run in `fra1`, live client bundle contains only the publishable key and project URL (no secret key), real signup auto-confirmed and household created, RLS enabled on every `public` table, production schema matches `types/database.types.ts`.
 
 ## Reminder job (Phase 5, NOTIF-008)
-`supabase/migrations/*_reminders_cron.sql` enables `pg_cron` + `pg_net` and schedules `reminders-hourly` (`0 * * * *`, calls `private.run_reminders()`) and `reminders-cleanup-daily` (03:30 UTC: `reminder_log` older than 180 days, cron history older than 14 days). `run_reminders()` reads two **Vault** secrets and does nothing until both exist, so the migration is safe to apply first.
+`supabase/migrations/*_reminders_cron.sql` enables `pg_cron` + `pg_net` and schedules the reminder job (`reminders-hourly`, `0 * * * *`; replaced by `reminders`, `*/15 * * * *`, in `*_task_due_time_hour_reminders.sql`, FB-006; calls `private.run_reminders()`) and `reminders-cleanup-daily` (03:30 UTC: `reminder_log` older than 180 days, cron history older than 14 days). `run_reminders()` reads two **Vault** secrets and does nothing until both exist, so the migration is safe to apply first.
 
 Once per environment, in the dashboard **SQL Editor** (not saved anywhere else; replace the placeholders):
 ```sql

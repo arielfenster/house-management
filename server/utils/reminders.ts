@@ -1,11 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../../types/database.types'
 import { addDays, localToday } from '../../shared/recurrence'
-import { dueReminders, localHour, reminderMessage, REMINDER_DAYS_MAX, type ReminderMember, type ReminderTask } from '../../shared/reminders'
+import {
+  dueReminders,
+  localHour,
+  localMinute,
+  normalizeTime,
+  reminderMessage,
+  REMINDER_DAYS_MAX,
+  type ReminderMember,
+  type ReminderTask,
+} from '../../shared/reminders'
 import type { PushSender } from './push'
 
 /**
- * The hourly reminder run (POST /api/cron/reminders, docs/02-ARCHITECTURE.md "Notification processing", D6, D7).
+ * The reminder run, every 15 minutes since FB-006 (POST /api/cron/reminders, docs/02-ARCHITECTURE.md "Notification processing", D6, D7).
  * Runs with the service role (the only such path, docs/04): it reads every household's open dated tasks, members and
  * preferences, finds the reminders due now in each household's timezone (shared/reminders.ts), and for each one
  * claims a reminder_log row (task, user, due date) BEFORE sending. The claim is an insert that ignores duplicates,
@@ -61,7 +70,7 @@ export async function processReminders(
       .in('household_id', householdIds),
     admin
       .from('tasks')
-      .select('id, household_id, title, due_date, remind_days_before, visibility, created_by, assigned_to')
+      .select('id, household_id, title, due_date, due_time, remind_days_before, remind_hours_before, visibility, created_by, assigned_to')
       .in('household_id', householdIds)
       // Open tasks only (a completed one-time task keeps its due date); recurring tasks are never completed.
       .is('completed_at', null)
@@ -115,11 +124,19 @@ export async function processReminders(
         title: t.title,
         dueDate: t.due_date,
         remindDaysBefore: t.remind_days_before,
+        dueTime: normalizeTime(t.due_time),
+        remindHoursBefore: t.remind_hours_before,
         visibility: t.visibility === 'private' ? 'private' : 'shared',
         createdBy: t.created_by,
         assignedTo: t.assigned_to,
       }))
-    const due = dueReminders(householdTasks, householdMembers, localToday(household.timezone, now), localHour(household.timezone, now))
+    const due = dueReminders(
+      householdTasks,
+      householdMembers,
+      localToday(household.timezone, now),
+      localHour(household.timezone, now),
+      localMinute(household.timezone, now),
+    )
     summary.due += due.length
 
     for (const reminder of due) {
@@ -153,7 +170,7 @@ export async function processReminders(
         continue
       }
 
-      const message = reminderMessage(reminder.title, reminder.daysUntilDue)
+      const message = reminderMessage(reminder.title, reminder.daysUntilDue, reminder.dueTime)
       let delivered = 0
       let lastError = ''
       for (const subscription of subscriptions) {

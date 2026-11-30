@@ -59,6 +59,8 @@ Household-scoped, **no system rows**: defaults (Cleaning/Maintenance/General; Ki
 | due_date date null | **local calendar date**. One-time: optional. Recurring: *next due date*, required |
 | recurrence_unit text null, recurrence_interval int null | check (`day`,`week`,`month`,`year`), interval ≥ 1; both required iff recurring. "Every 3 months" = (month,3). Columns, not JSON/table: simple, constrained, queryable |
 | remind_days_before int null | per-task override of profile default; null = use default |
+| due_time time null | optional time of day, household-local (FB-006); needs due_date |
+| remind_hours_before smallint null | hours before the due time (1–48, FB-006); needs due_time; replaces the day-based timing |
 | completed_at timestamptz null | one-time only; null for recurring |
 | last_completed_at timestamptz null | recurring: most recent completion (single value, set by `complete_task`) |
 | created_at, updated_at | |

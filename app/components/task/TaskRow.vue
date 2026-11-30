@@ -3,6 +3,7 @@ import type { Component } from 'vue'
 import { CheckIcon, DoorOpenIcon, RepeatIcon, TagIcon, UserRoundIcon } from '@lucide/vue'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import type { TaskListItem } from '~/composables/use-tasks'
+import { addDays } from '#shared/recurrence'
 import { describeRecurrence, dueLabel, type DueTone } from '#shared/task-list'
 
 // Compact task row (features/TASKS.md §6): check circle, title, meta (icon + text each), due label.
@@ -24,7 +25,21 @@ const emit = defineEmits<{
   toggle: []
 }>()
 
-const due = computed(() => dueLabel(props.task.dueDate, props.today))
+// With a due time (FB-006): "Today 18:00" / "Tomorrow 09:30"; other dates keep their label (screen readers hear the time).
+const due = computed(() => {
+  const label = dueLabel(props.task.dueDate, props.today)
+  const time = props.task.dueTime
+  if (!label || !time) {
+    return label
+  }
+  const due = props.task.dueDate
+  const soon = due !== null && due >= props.today && due <= addDays(props.today, 1)
+  return {
+    ...label,
+    text: soon ? `${label.text} ${time}` : label.text,
+    description: `${label.description} at ${time}`,
+  }
+})
 const recurrence = computed(() =>
   props.task.recurrenceUnit && props.task.recurrenceInterval
     ? describeRecurrence(props.task.recurrenceUnit, props.task.recurrenceInterval)

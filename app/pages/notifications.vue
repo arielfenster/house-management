@@ -5,6 +5,7 @@ import {
   REMINDER_DAY_OPTIONS,
   REMINDER_HOURS,
   formatHour,
+  formatMinutes,
   reminderDaysLabel,
   upcomingReminders,
 } from '#shared/reminders'
@@ -89,7 +90,9 @@ const upcoming = computed(() => {
       id: t.id,
       title: t.title,
       dueDate: t.dueDate,
+      dueTime: t.dueTime,
       remindDaysBefore: t.remindDaysBefore,
+      remindHoursBefore: t.remindHoursBefore,
       visibility: t.visibility,
       createdBy: t.createdBy,
       assignedTo: t.assignedTo,
@@ -224,7 +227,7 @@ function taskPath(taskId: string): string {
               <span class="block text-xs text-muted-foreground">Due {{ dueLabel(reminder.dueDate, today)?.description.replace(/^Due /, '').toLowerCase() ?? reminder.dueDate }}</span>
             </span>
             <span class="shrink-0 text-end text-xs text-muted-foreground tabular-nums">
-              {{ remindOnText(reminder.remindOn) }} · {{ formatHour(reminder.hour) }}
+              {{ remindOnText(reminder.remindOn) }} · {{ formatMinutes(reminder.hour * 60 + reminder.minute) }}
             </span>
           </NuxtLink>
         </li>

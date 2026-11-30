@@ -149,6 +149,26 @@ describe('processReminders', () => {
     expect(result.sent.map(s => s.payload.body)).toEqual(['Due in 7 days', 'Due in 7 days'])
   })
 
+  it('hours before a due time (FB-006): sent once that time has come, with the time in the message', async () => {
+    // A task due 18:30 tomorrow (UTC household), reminded 3 hours before → 15:30 tomorrow.
+    const due = isoDate(1)
+    await repeating({ due_date: due, due_time: '18:30', remind_hours_before: 3 })
+    const early = fakeSender()
+    await processReminders(adminClient(), early.sender, { householdIds: [w.householdA], now: new Date(`${due}T15:15:00Z`) })
+    expect(early.sent).toEqual([])
+    const onTime = fakeSender()
+    await processReminders(adminClient(), onTime.sender, { householdIds: [w.householdA], now: new Date(`${due}T15:30:00Z`) })
+    expect(onTime.sent.map(s => s.payload.body)).toEqual(['Due today at 18:30', 'Due today at 18:30'])
+  })
+
+  it('a due time needs a due date; hour reminders need a due time and stay within 1–48', async () => {
+    const base = { household_id: w.householdA, title: 'Book the plumber', kind: 'one_time' }
+    expect((await w.a1.client.from('tasks').insert({ ...base, due_time: '10:00' })).error?.code).toBe('23514')
+    expect((await w.a1.client.from('tasks').insert({ ...base, due_date: isoDate(2), remind_hours_before: 3 })).error?.code).toBe('23514')
+    expect((await w.a1.client.from('tasks').insert({ ...base, due_date: isoDate(2), due_time: '10:00', remind_hours_before: 49 })).error?.code).toBe('23514')
+    expect((await w.a1.client.from('tasks').insert({ ...base, due_date: isoDate(2), due_time: '10:00', remind_hours_before: 3 })).error).toBeNull()
+  })
+
   it('a private task reminds only its creator', async () => {
     await repeating({ visibility: 'private' })
     const result = fakeSender()

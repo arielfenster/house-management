@@ -4,9 +4,13 @@ import {
   formatHour,
   isReminderDue,
   localHour,
+  localMinute,
+  normalizeTime,
   reminderDaysLabel,
+  reminderHoursLabel,
   reminderMessage,
   reminderRecipients,
+  timeToMinutes,
   upcomingReminders,
   type ReminderMember,
   type ReminderTask,
@@ -73,8 +77,8 @@ describe('dueReminders', () => {
   it('lists each due (task, user) with days until due', () => {
     const tasks = [task({ id: 'a', dueDate: '2026-12-10' }), task({ id: 'b', dueDate: '2026-12-20' }), task({ id: 'c', dueDate: null })]
     expect(dueReminders(tasks, [ARIEL, NOA], '2026-12-09', 21)).toEqual([
-      { taskId: 'a', userId: 'ariel', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1 },
-      { taskId: 'a', userId: 'noa', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1 },
+      { taskId: 'a', userId: 'ariel', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1, dueTime: null },
+      { taskId: 'a', userId: 'noa', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1, dueTime: null },
     ])
   })
 })
@@ -112,5 +116,56 @@ describe('upcomingReminders', () => {
       ['soon', '2026-12-02'],
       ['later', '2026-12-19'],
     ])
+  })
+})
+
+describe('hour-based reminders (FB-006, D42)', () => {
+  /** A dated task (the helper's dueDate is nullable). */
+  const dated = (fields: Partial<ReminderTask>) => ({ ...task(fields), dueDate: '2026-12-10' })
+  const evening = dated({ dueTime: '18:30', remindHoursBefore: 3 })
+
+  it('reminds N hours before the due time, from that minute until the due date ends', () => {
+    expect(isReminderDue(evening, ARIEL, '2026-12-10', 15, 15)).toBe(false)
+    expect(isReminderDue(evening, ARIEL, '2026-12-10', 15, 30)).toBe(true)
+    expect(isReminderDue(evening, ARIEL, '2026-12-10', 23, 45)).toBe(true)
+    expect(isReminderDue(evening, ARIEL, '2026-12-11', 0, 0)).toBe(false)
+    // The day-based default (1 day before at 09:00) no longer applies.
+    expect(isReminderDue(evening, ARIEL, '2026-12-09', 9, 0)).toBe(false)
+  })
+
+  it('crosses midnight backwards', () => {
+    const early = dated({ dueTime: '01:00', remindHoursBefore: 3 })
+    expect(isReminderDue(early, ARIEL, '2026-12-09', 21, 59)).toBe(false)
+    expect(isReminderDue(early, ARIEL, '2026-12-09', 22, 0)).toBe(true)
+  })
+
+  it('a due time without an hour override keeps the day-based timing', () => {
+    const timed = dated({ dueTime: '18:30' })
+    expect(isReminderDue(timed, ARIEL, '2026-12-09', 9, 0)).toBe(true)
+    expect(isReminderDue(timed, ARIEL, '2026-12-09', 8, 59)).toBe(false)
+  })
+
+  it('message and job output include the due time when due today or tomorrow', () => {
+    expect(reminderMessage('Water plants', 0, '18:30').body).toBe('Due today at 18:30')
+    expect(reminderMessage('Water plants', 1, '09:00').body).toBe('Due tomorrow at 09:00')
+    expect(reminderMessage('Water plants', 4, '09:00').body).toBe('Due in 4 days')
+    const due = dueReminders([{ ...evening, dueTime: '18:30:00' }], [ARIEL], '2026-12-10', 16, 0)
+    expect(due).toEqual([expect.objectContaining({ taskId: 't1', userId: 'ariel', dueTime: '18:30', daysUntilDue: 0 })])
+  })
+
+  it('upcoming list shows the reminder time', () => {
+    const [next] = upcomingReminders([evening], ARIEL, '2026-12-01')
+    expect(next).toMatchObject({ remindOn: '2026-12-10', hour: 15, minute: 30 })
+  })
+
+  it('time helpers', () => {
+    expect(timeToMinutes('18:30')).toBe(1110)
+    expect(timeToMinutes('18:30:00')).toBe(1110)
+    expect(timeToMinutes('25:00')).toBeNull()
+    expect(normalizeTime('07:05:00')).toBe('07:05')
+    expect(normalizeTime(null)).toBeNull()
+    expect(reminderHoursLabel(1)).toBe('1 hour before')
+    expect(reminderHoursLabel(3)).toBe('3 hours before')
+    expect(localMinute('Asia/Kolkata', new Date('2026-12-10T10:00:00Z'))).toBe(30)
   })
 })

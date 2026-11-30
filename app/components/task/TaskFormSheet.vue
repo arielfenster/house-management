@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { REMINDER_DAY_OPTIONS, reminderDaysLabel } from '#shared/reminders'
+import { REMINDER_DAY_OPTIONS, REMINDER_HOUR_OPTIONS, reminderDaysLabel, reminderHoursLabel } from '#shared/reminders'
 import * as v from 'valibot'
 import { Trash2Icon } from '@lucide/vue'
 import type { HouseholdMember } from '~/composables/use-household-members'
@@ -49,10 +49,12 @@ function initialValues(): TaskFormValues {
     description: task?.description ?? '',
     kind: task?.kind ?? 'one_time',
     dueDate: task?.dueDate ?? '',
+    dueTime: task?.dueTime ?? '',
     recurrenceInterval: String(task?.recurrenceInterval ?? 1),
     recurrenceUnit: task?.recurrenceUnit ?? 'week',
     assignedTo: task?.assignedTo ?? '',
     remindDaysBefore: task?.remindDaysBefore === null || task?.remindDaysBefore === undefined ? '' : String(task.remindDaysBefore),
+    remindHoursBefore: task?.remindHoursBefore ? String(task.remindHoursBefore) : '',
     categoryId: task?.categoryId ?? '',
     roomId: task?.roomId ?? '',
   }
@@ -80,16 +82,46 @@ const remindOptions = computed(() => {
   if (props.task?.remindDaysBefore != null) {
     days.add(props.task.remindDaysBefore)
   }
+  // With a due time (FB-006): "N hours before" first, then the day choices. Hour values are "h3".
+  const hours = new Set<number>(form.dueTime ? REMINDER_HOUR_OPTIONS : [])
+  if (form.dueTime && props.task?.remindHoursBefore) {
+    hours.add(props.task.remindHoursBefore)
+  }
   return [
     {
       value: '',
       label: defaultDays === undefined ? 'Default' : `Default (${reminderDaysLabel(defaultDays).toLowerCase()})`,
     },
+    ...[...hours].sort((a, b) => a - b).map(h => ({
+      value: `h${h}`,
+      label: reminderHoursLabel(h),
+    })),
     ...[...days].sort((a, b) => a - b).map(d => ({
       value: String(d),
       label: reminderDaysLabel(d),
     })),
   ]
+})
+
+/** One "Remind me" select for both kinds: "h3" = 3 hours before the due time, "2" = 2 days before, "" = default. */
+const remindChoice = computed({
+  get: () => (form.remindHoursBefore ? `h${form.remindHoursBefore}` : form.remindDaysBefore),
+  set: (value: string) => {
+    if (value.startsWith('h')) {
+      form.remindHoursBefore = value.slice(1)
+      form.remindDaysBefore = ''
+    } else {
+      form.remindHoursBefore = ''
+      form.remindDaysBefore = value
+    }
+  },
+})
+
+// Hour reminders need a time: clearing the time falls back to the default timing.
+watch(() => form.dueTime, (time) => {
+  if (!time && form.remindHoursBefore) {
+    form.remindHoursBefore = ''
+  }
 })
 
 const isEdit = computed(() => props.task !== null)
@@ -258,10 +290,20 @@ function remove() {
           >
             {{ quick.label }}
           </Button>
-          <Button v-if="!recurring && form.dueDate" type="button" size="xs" variant="ghost" @click="form.dueDate = ''">
+          <Button v-if="!recurring && form.dueDate" type="button" size="xs" variant="ghost" @click="form.dueDate = ''; form.dueTime = ''">
             No date
           </Button>
         </div>
+        <!-- Optional time of day (FB-006): lets the reminder be "N hours before". -->
+        <FormField
+          v-if="form.dueDate"
+          id="task-due-time"
+          v-model="form.dueTime"
+          label="Time"
+          type="time"
+          dir="ltr"
+          :error="errors.dueTime"
+        />
         <p v-if="scheduleSummary" class="pt-0.5 text-xs text-muted-foreground" aria-live="polite">
           {{ scheduleSummary }}
         </p>
@@ -294,7 +336,14 @@ function remove() {
       <FormSelect id="task-assignee" v-model="form.assignedTo" label="Assigned to" :options="assigneeOptions" :error="errors.assignedTo" />
 
       <!-- Tasks with a due date (NOTIF-005, NOTIF-012): when to send the reminder; "Default" follows the Notifications page. -->
-      <FormSelect v-if="form.dueDate" id="task-remind" v-model="form.remindDaysBefore" label="Remind me" :options="remindOptions" :error="errors.remindDaysBefore" />
+      <FormSelect
+        v-if="form.dueDate"
+        id="task-remind"
+        v-model="remindChoice"
+        label="Remind me"
+        :options="remindOptions"
+        :error="errors.remindDaysBefore || errors.remindHoursBefore"
+      />
 
       <FormTextarea
         id="task-description"

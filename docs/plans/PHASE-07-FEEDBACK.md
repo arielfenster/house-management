@@ -1,6 +1,6 @@
 # Phase 7: Feedback from daily use
 
-Status: In Progress — FB-001…FB-005 done (2026-11-30); scope decided (D38–D42)
+Status: Done in code and deployed (2026-11-30) — FB-001…FB-006; real-phone check pending
 
 ## Goal
 Act on the requests written down while using the app (production task list, category "Application", assigned to Big Daddy, created 2026-11-28/29; titles only, no notes).
@@ -18,12 +18,12 @@ Ordered by size (smallest first). Each line quotes the original request.
 - [x] FB-003 — "Show tasks according to group/room/categody": Group by None / Room / Category with section headings like the shopping list (D39); combined with search, filters and tabs; remembered per device (cookie). Grouping helper in `shared/task-filter.ts` + tests; e2e.
 - [x] FB-004 — "Delete completed tasks": no Done tab; completing a one-time task deletes it (Undo toast, delete after the window); repeating tasks keep only "Last done", no history list or past completion rows (D40). Migration removes completed one-time tasks and old completion rows; RPCs/route, offline completion (D37) and specs (TASKS, NOTIFICATIONS where it reads completions) follow. Medium.
 - [x] FB-005 — "add option of bulk edit": a "Multi-select / edit" button at the top turns rows into checkboxes; a bar with Complete, Delete, Assign to, Category, Room, Due date and Cancel; one Undo (D41). Medium.
-- [ ] FB-006 — "Add reminders in minutes/hours, not just days": optional due time on tasks; with a time, reminders "N hours before" (no minutes); without one, days before at H:00 as today (D42). Schema, form, list labels, Overdue, reminder rules and job cadence. Largest item: design pass before coding.
+- [x] FB-006 — "Add reminders in minutes/hours, not just days": optional due time on tasks; with a time, reminders "N hours before" (no minutes); without one, days before at H:00 as today (D42). Schema, form, list labels, Overdue, reminder rules and job cadence. Largest item: design pass before coding.
 
 ## Acceptance Criteria
-- [ ] Each item done as decided in D38–D42, or explicitly dropped with the reason
-- [ ] Specs (TASKS, GIFT-CARDS, NOTIFICATIONS) match the behaviour
-- [ ] Tests for new shared logic; e2e for new flows; critical suite still green
+- [x] Each item done as decided in D38–D42, or explicitly dropped with the reason
+- [x] Specs (TASKS, GIFT-CARDS, NOTIFICATIONS) match the behaviour
+- [x] Tests for new shared logic; e2e for new flows; critical suite still green
 - [ ] The source tasks in the production list completed after each ships
 
 ## Verification
