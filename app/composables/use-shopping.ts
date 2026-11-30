@@ -1,8 +1,9 @@
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useOnline } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import type { Database } from '~~/types/database.types'
 import { planMove, positionAtEnd, sortByPosition, type PositionUpdate } from '#shared/shopping-position'
+import { shoppingSnapshotSchema, type OpOutcome } from '#shared/shopping-outbox'
 
 export interface ShoppingSection {
   id: string
@@ -35,6 +36,7 @@ const UNDO_TOAST_MS = 8000
 /** Ticked-item toast: one toast (fixed id) replaced by each tick, so fast shopping never stacks toasts. */
 const DONE_TOAST_ID = 'shopping-done'
 const DONE_TOAST_MS = 5000
+const SECTIONS_OFFLINE = 'You’re offline. Sections can be changed when you’re back online.'
 
 interface ShoppingData {
   listId: string | null
@@ -46,11 +48,41 @@ interface ShoppingData {
  * The household's shopping list (features/SHOPPING.md): sections and items in position order, with optimistic
  * check/uncheck. Reads and writes go straight to Supabase under RLS. Checked items stay in place (muted).
  * v1 shows the household's first list (one is created with the household).
+ *
+ * Offline (PWA-007, D37): the list is saved on the device after every change and shown from there when the server
+ * cannot be reached (also when the app starts offline). Item changes go through the outbox (use-shopping-outbox.ts):
+ * sent at once when possible, otherwise queued and sent in order later. Sections can only be changed online.
  */
 export function useShopping() {
   const supabase = useSupabaseClient()
   const { membership } = useMembership()
   const householdId = computed(() => membership.value?.householdId ?? null)
+  const userId = computed(() => membership.value?.userId ?? null)
+  const outbox = useShoppingOutbox()
+
+  // Offline: the browser says so, or the last load could not reach the server (weak signal often looks "online").
+  const online = useOnline()
+  const unreachable = ref(false)
+  const offline = computed(() => !online.value || unreachable.value)
+
+  function snapshotKey(): string | null {
+    return userId.value && householdId.value ? OFFLINE_KEYS.shopping(userId.value, householdId.value) : null
+  }
+
+  function savedSnapshot(): ShoppingData | null {
+    const key = import.meta.client ? snapshotKey() : null
+    return key ? readOffline(key, shoppingSnapshotSchema) : null
+  }
+
+  /** On a network failure: keep showing what we have (or the saved copy); with nothing to show, report the error. */
+  function offlineFallback(): ShoppingData {
+    unreachable.value = true
+    const current = data.value.listId ? data.value : savedSnapshot()
+    if (!current) {
+      throw createError({ statusCode: 503, statusMessage: 'Could not load the shopping list.' })
+    }
+    return current
+  }
 
   // Writes in flight, and a counter of writes started. A fetch that overlaps a write may return the state from before
   // it and would undo the optimistic change on screen; such a fetch keeps the current state and runs again once the
@@ -70,16 +102,20 @@ export function useShopping() {
           items: [],
         }
       }
-      const { data: list, error: listError } = await supabase
+      const listResult = await supabase
         .from('shopping_lists')
         .select('id')
         .eq('household_id', householdId.value)
         .order('created_at')
         .limit(1)
         .maybeSingle()
-      if (listError) {
+      if (listResult.error) {
+        if (isNetworkFailure(listResult)) {
+          return offlineFallback()
+        }
         throw createError({ statusCode: 500, statusMessage: 'Could not load the shopping list.' })
       }
+      const list = listResult.data
       if (!list) {
         return {
           listId: null,
@@ -92,9 +128,14 @@ export function useShopping() {
         supabase.from('shopping_items').select('id, section_id, name, position').eq('list_id', list.id),
       ])
       if (sections.error || items.error) {
+        if (isNetworkFailure(sections.error ? sections : items)) {
+          return offlineFallback()
+        }
         throw createError({ statusCode: 500, statusMessage: 'Could not load the shopping list.' })
       }
-      if (writesInFlight > 0 || writesStarted !== startedAt) {
+      unreachable.value = false
+      // Queued offline changes are not on the server yet: keep the screen as is and reload once they are sent.
+      if (writesInFlight > 0 || writesStarted !== startedAt || outbox.hasPending.value) {
         refetchAfterWrites = true
         return data.value
       }
@@ -111,11 +152,12 @@ export function useShopping() {
     },
     {
       watch: [householdId],
-      default: () => ({
+      // Starting without a server render (offline shell): the copy saved on this device, if any.
+      default: () => savedSnapshot() ?? {
         listId: null,
         sections: [],
         items: [],
-      }),
+      },
     },
   )
 
@@ -197,12 +239,30 @@ export function useShopping() {
     }
   }
 
+  /** An item as an outbox row (no local-only flags). */
+  function toRow(item: ShoppingItem) {
+    return {
+      id: item.id,
+      sectionId: item.sectionId,
+      name: item.name,
+      position: item.position,
+    }
+  }
+
+  /** Saved on the server, or queued to be (offline). */
+  function isSaved(outcome: OpOutcome | 'queued'): boolean {
+    return outcome === 'done' || outcome === 'queued'
+  }
+
   // The last ticked item, for Undo. `deleted` settles when its delete has finished (undo must not race it).
   let lastDone: { item: ShoppingItem, deleted: Promise<boolean> } | null = null
 
   async function deleteItemRow(item: ShoppingItem): Promise<boolean> {
-    const { error: deleteError } = await tracked(supabase.from('shopping_items').delete().eq('id', item.id))
-    if (deleteError) {
+    const outcome = await tracked(outbox.send({
+      type: 'delete',
+      id: item.id,
+    }))
+    if (outcome === 'failed') {
       restoreLocal(item)
       // The row is back, so its Undo toast has nothing to undo.
       if (lastDone?.item.id === item.id) {
@@ -231,15 +291,13 @@ export function useShopping() {
       sectionId,
     }
     restoreLocal(item)
-    const { error: insertError } = await tracked(supabase.from('shopping_items').insert({
-      id: item.id,
-      list_id: data.value.listId,
-      household_id: householdId.value,
-      section_id: item.sectionId,
-      name: item.name,
-      position: item.position,
+    const outcome = await tracked(outbox.send({
+      type: 'insert',
+      listId: data.value.listId,
+      householdId: householdId.value,
+      items: [toRow(item)],
     }))
-    if (insertError) {
+    if (outcome === 'failed') {
       removeLocal(item.id)
       toast.error(`Could not bring back “${item.name}”.`)
     }
@@ -290,12 +348,23 @@ export function useShopping() {
     moved?: { id: string, sectionId: string | null },
   ): Promise<boolean> {
     // Normally a single row; a renumbered group (rare) writes each of its rows.
-    const results = await Promise.all(updates.map((u) => {
-      if (table === 'shopping_items' && moved && u.id === moved.id) {
-        return tracked(supabase.from('shopping_items').update({ position: u.position, section_id: moved.sectionId }).eq('id', u.id))
-      }
-      return tracked(supabase.from(table).update({ position: u.position }).eq('id', u.id))
-    }))
+    if (table === 'shopping_items') {
+      // Items: through the outbox (works offline). A row that is gone (skipped) also means the screen is stale.
+      const outcomes = await Promise.all(updates.map(u => tracked(outbox.send(u.id === moved?.id
+        ? {
+            type: 'position',
+            id: u.id,
+            position: u.position,
+            sectionId: moved.sectionId,
+          }
+        : {
+            type: 'position',
+            id: u.id,
+            position: u.position,
+          }))))
+      return outcomes.every(isSaved)
+    }
+    const results = await Promise.all(updates.map(u => tracked(supabase.from(table).update({ position: u.position }).eq('id', u.id))))
     return results.every(r => !r.error)
   }
 
@@ -344,6 +413,11 @@ export function useShopping() {
     if (section.pending) {
       return
     }
+    if (sectionsBlockedOffline()) {
+      // The drag already moved the heading in the DOM: re-render from the unchanged data.
+      data.value = { ...data.value }
+      return
+    }
     const updates = planMove(sortByPosition(data.value.sections), section.id, index)
     if (updates.length === 0) {
       return
@@ -381,17 +455,17 @@ export function useShopping() {
       ...item,
       name,
     })
-    const { data: updated, error: updateError } = await tracked(supabase
-      .from('shopping_items')
-      .update({ name })
-      .eq('id', item.id)
-      .select('id'))
-    if (updateError) {
+    const outcome = await tracked(outbox.send({
+      type: 'rename',
+      id: item.id,
+      name,
+    }))
+    if (outcome === 'failed') {
       restoreLocal(item)
       toast.error('Could not rename the item. Please try again.')
       return false
     }
-    if (updated.length === 0) {
+    if (outcome === 'skipped') {
       removeLocal(item.id)
       toast(`“${item.name}” was already removed from the list.`)
       return false
@@ -424,18 +498,16 @@ export function useShopping() {
     })
     pendingAdds.value = [...pendingAdds.value, ...added]
 
-    const { error: insertError } = await tracked(supabase.from('shopping_items').insert(added.map(item => ({
-      id: item.id,
-      list_id: listId,
-      household_id: householdId.value!,
-      section_id: item.sectionId,
-      name: item.name,
-      position: item.position,
-    }))))
+    const outcome = await tracked(outbox.send({
+      type: 'insert',
+      listId,
+      householdId: householdId.value,
+      items: added.map(toRow),
+    }))
 
     const ids = new Set(added.map(i => i.id))
     pendingAdds.value = pendingAdds.value.filter(i => !ids.has(i.id))
-    if (insertError) {
+    if (!isSaved(outcome)) {
       if (names.length === 1) {
         // The caller puts the text back into the input.
         toast.error('Could not add the item. Please try again.')
@@ -464,10 +536,19 @@ export function useShopping() {
     return true
   }
 
+  /** Sections are changed online only (D37): says so and returns true when offline. */
+  function sectionsBlockedOffline(): boolean {
+    if (offline.value) {
+      toast(SECTIONS_OFFLINE)
+      return true
+    }
+    return false
+  }
+
   /** Adds a section at the end (name already validated). Returns its id, or null if saving failed. */
   async function createSection(name: string): Promise<string | null> {
     const listId = data.value.listId
-    if (!listId || !householdId.value) {
+    if (!listId || !householdId.value || sectionsBlockedOffline()) {
       return null
     }
     const section: ShoppingSection = {
@@ -518,6 +599,9 @@ export function useShopping() {
   async function renameSection(section: ShoppingSection, name: string): Promise<boolean> {
     if (name === section.name) {
       return true
+    }
+    if (sectionsBlockedOffline()) {
+      return false
     }
     patchSection(section.id, { name })
     const { error: updateError } = await tracked(supabase.from('shopping_sections').update({ name }).eq('id', section.id))
@@ -583,6 +667,9 @@ export function useShopping() {
    * the top area ("No section"); the delete runs when the undo window ends, so Undo puts everything back.
    */
   function deleteSection(section: ShoppingSection) {
+    if (sectionsBlockedOffline()) {
+      return
+    }
     const count = items.value.filter(i => i.sectionId === section.id).length
     hiddenSectionIds.value = new Set([...hiddenSectionIds.value, section.id])
     pendingDeletes.set(section.id, setTimeout(() => void deleteSectionNow(section.id), UNDO_TOAST_MS))
@@ -721,6 +808,7 @@ export function useShopping() {
         // Refetch on every (re)subscribe: changes made between the page's first load and the subscription, or while
         // disconnected, produced no events for us.
         if (status === 'SUBSCRIBED') {
+          void outbox.flush()
           void refresh()
         }
       })
@@ -735,6 +823,35 @@ export function useShopping() {
       }
     }, { immediate: true })
     onBeforeUnmount(unsubscribe)
+
+    // Connection back: reload (queued changes are sent by the outbox plugin; the fetch waits for them).
+    watch(online, (isOnline) => {
+      if (isOnline) {
+        void refresh()
+      }
+    })
+
+    // Keep the device copy current (PWA-007): every change, including queued offline ones and pending adds.
+    watch([() => data.value, items], () => {
+      const key = snapshotKey()
+      const listId = data.value.listId
+      if (!key || !listId) {
+        return
+      }
+      writeOffline(key, {
+        listId,
+        sections: data.value.sections.map(({ id, name, position }) => ({
+          id,
+          name,
+          position,
+        })),
+        items: items.value.map(toRow),
+      })
+    })
+    // Queued changes were sent: show the server's list (skipped ones disappear, moved-out-of-deleted-section ones move).
+    onBeforeUnmount(outbox.onFlushed(() => {
+      void refresh()
+    }))
 
     useEventListener(document, 'visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
@@ -759,6 +876,11 @@ export function useShopping() {
     isEmpty,
     initialLoading,
     remaining,
+    /** No connection to the server: item changes are queued, sections are read-only. */
+    offline,
+    /** Offline item changes waiting to be sent, and whether they are being sent now. */
+    pendingChanges: outbox.pendingCount,
+    syncing: outbox.syncing,
     pending,
     error,
     refresh,

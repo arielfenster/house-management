@@ -4,10 +4,11 @@ import { signUpWithHousehold } from './support/session'
 import { deleteUser, newUser } from './support/users'
 
 // PWA-002: the service worker caches the app shell only. After real use (pages, Supabase reads/writes, API routes)
-// its caches hold nothing but static build files: no pages, no `/api/*`, no Supabase responses.
+// its caches hold nothing but static build files: no rendered pages, no `/api/*`, no Supabase responses. The one HTML
+// page is the offline shell (PWA-007), prerendered without data.
 
-/** Static shell files: hashed Nuxt assets, Nuxt's build manifests, icons, the web manifest. */
-const SHELL_FILE = /^\/(?:_nuxt\/[\w.-]+\.(?:js|css)|_nuxt\/builds\/(?:meta\/)?[\w.-]+\.json|[\w.-]+\.(?:png|ico|svg|webmanifest))$/
+/** Static shell files: hashed Nuxt assets, Nuxt's build manifests, icons, the web manifest, the offline shell. */
+const SHELL_FILE = new RegExp(`^/(?:_nuxt/[\\w.-]+\\.(?:js|css)|_nuxt/builds/(?:meta/)?[\\w.-]+\\.json|[\\w.-]+\\.(?:png|ico|svg|webmanifest))$|^${ROUTES.offlineShell}$`)
 
 test('service worker caches only the app shell', async ({ page }, testInfo) => {
   const user = newUser(testInfo.project.name)
@@ -43,7 +44,7 @@ test('service worker caches only the app shell', async ({ page }, testInfo) => {
       return urls
     })
 
-    expect(cached.length).toBeGreaterThan(0)
+    expect(cached.some(url => new URL(url).pathname === ROUTES.offlineShell)).toBe(true)
     const unexpected = cached.filter((url) => {
       const parsed = new URL(url)
       return parsed.origin !== origin || !SHELL_FILE.test(parsed.pathname)

@@ -18,7 +18,7 @@ Polished PWA, consistent states, accessibility pass, e2e coverage, optional offl
 - [ ] ~~PWA-004: Accessibility review (keyboard, focus, labels, contrast) and fixes~~ — skipped (user decision, D34)
 - [ ] ~~PWA-005: Mobile performance review (bundle size, LCP, list rendering)~~ — skipped (user decision, D34)
 - [ ] PWA-006: Critical-path Playwright suite (auth, task complete, shopping add, file upload, gift card show + spend)
-- [ ] PWA-007: Offline shopping reads/writes with queue + conflict policy (in scope, D34)
+- [x] PWA-007: Offline shopping reads/writes with queue + conflict policy (D34, D37): opens with no signal, items only, delete wins
 - [ ] PWA-008: Offline task completion (in scope, D34)
 
 ## Acceptance Criteria

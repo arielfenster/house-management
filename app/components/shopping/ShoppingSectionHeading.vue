@@ -13,6 +13,8 @@ const props = defineProps<{
   rename: (section: ShoppingSection, name: string) => Promise<boolean>
   /** Arrange mode (SHOP-008): a drag handle instead of the pencil. */
   arranging: boolean
+  /** Offline (PWA-007, D37): sections are read-only, so no pencil. */
+  readonly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -75,7 +77,7 @@ watch(() => props.arranging, () => {
         <GripVerticalIcon class="size-4" />
       </span>
       <Button
-        v-else
+        v-else-if="!props.readonly"
         variant="ghost"
         size="icon"
         class="-my-1 size-11 text-muted-foreground"

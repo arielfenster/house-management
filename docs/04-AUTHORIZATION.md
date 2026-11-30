@@ -68,3 +68,6 @@ Users A1, A2 (household A) and B1 (household B):
 9. `reminder_log` and other users' `push_subscriptions` unreadable by clients.
 10. Completion RPC refuses tasks the caller cannot see.
 11. Gift cards: A2 can read, edit, spend and delete A1's card (table, RPC, secrets route, attachment); B1 and anon get nothing; ciphertext is not plaintext in the table; concurrent spends never overspend or double-delete.
+
+## Offline use (PWA-007, D37)
+Offline, the client routes with the stored session's user, or the last signed-in user remembered on the device when the session cannot be checked without the network. This is routing only: every read and write still needs a valid session and passes RLS; queued offline changes are sent only with a session of the same user. Data kept on the device (shopping list copy, queued shopping changes, user/household ids) is the member's own household data, never gift-card codes or files, and is removed on log out.

@@ -14,6 +14,12 @@ export const ROUTES = {
   shopping: '/shopping',
   giftCards: '/gift-cards',
   notifications: '/notifications',
+  /**
+   * Offline app shell (PWA-007, D37): an empty client-rendered page, prerendered at build time and precached. The
+   * service worker serves it for any page it cannot load from the network; the app then renders that page itself.
+   * Not a page of its own (no `app/pages` file).
+   */
+  offlineShell: '/offline-shell',
 } as const
 
 /** Where members land: `/` redirects here (docs/05-UI-UX-GUIDELINES.md, no dashboard). */

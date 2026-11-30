@@ -44,7 +44,7 @@ Household members only (04).
 Optimistic local update, then write. Realtime events update local state; refetch on focus. Last-write-wins per row. Reordering writes only the moved row's `position` (midpoint of neighbours); positions are renormalized when gap < 1e-6. Two members ticking the same item both delete it (the second delete matches nothing). Realtime echo of own writes is ignored by id/version.
 
 ## 10. Edge cases
-Deleting a section keeps its items: they move to the end of the top area ("No section"), with an undo toast [D24, replaces Q8/D16]. Items without a section go to an implicit top area. Empty/whitespace lines ignored on paste. Offline: show error toast and keep the text in the input (no queueing in v1). Very long lists render without pagination (small scale).
+Deleting a section keeps its items: they move to the end of the top area ("No section"), with an undo toast [D24, replaces Q8/D16]. Items without a section go to an implicit top area. Empty/whitespace lines ignored on paste. Offline: see §13 (PWA-007; before it, an offline add showed an error and kept the text). Very long lists render without pagination (small scale).
 
 ## 11. Acceptance criteria
 Rapid consecutive entry works; custom sections; ticking removes instantly (with Undo); persists after refresh; both members see the same list; concurrent edits converge predictably.
@@ -52,3 +52,14 @@ Rapid consecutive entry works; custom sections; ticking removes instantly (with 
 ## 12. Verification
 Vitest: position/rebalance logic, paste parsing, RLS. Playwright: add multiple items, tick off + undo, reorder; two-context test for sync.
 Implemented (SHOP-010): `e2e/shopping.spec.ts` on the phone and desktop projects — rapid entry + paste, sections with tick/undo and section delete/undo, item rename/move/delete, two members in sync, drag reorder (desktop; SortableJS uses pointer events everywhere, D23) and a phone layout check (no sideways scroll, sticky add bar, 44 px rows). Touch drag on a real phone is part of the phase's real-phone check.
+
+## 13. Offline (PWA-007, D37)
+- **Starting offline:** the app opens with no network. The service worker answers a page it cannot load (or that takes over 4 s) with a precached, data-free app shell; the app then renders `/shopping` in the browser. Sign-in is taken from the session stored on the device, or, if it cannot be checked or refreshed without the network, from the last signed-in user remembered on the device (routing only; log out forgets it).
+- **The list on the device:** after every change the list (sections and items) is saved in `localStorage` for the signed-in user and household, and shown from there when the server cannot be reached.
+- **Item changes offline:** add (typed, pasted, inline), tick off and Undo, rename, delete and move/reorder items work as usual and are queued in an **outbox** on the device (`use-shopping-outbox.ts`, survives closing the app). While anything is queued, newer changes queue behind it (order is kept). A line under the add bar says "Offline · N changes will sync when you’re back online", then "Syncing…".
+- **Sync:** when the connection returns (also on app start, on return to the foreground, every 30 s while something waits, and when realtime reconnects) the queue is sent in order, only with a valid session for the same user. Refetches wait until it is empty, then the server's list is shown. A toast summarizes: "Synced 3 offline changes · 1 skipped (already removed from the list)".
+- **Conflicts (user decision):** delete wins — a rename or move of an item someone else ticked off is skipped, and the item stays gone; adds always go through (into the top area if their section was deleted meanwhile); otherwise the last change to arrive wins. A repeated insert (sent before the connection dropped) counts as done.
+- **Sections offline:** read-only — "New section", the heading pencil and Arrange are hidden; dragging items still works.
+- Not covered: changes are lost if the user logs out before they sync (log out clears all offline data).
+- Tests: `shared/shopping-outbox.test.ts` (outcomes, summary, storage shape); `e2e/offline-shopping.spec.ts` (offline add/tick/rename → restart with no network → sync; partner's tick wins over an offline rename).
+

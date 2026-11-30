@@ -62,6 +62,8 @@ export function useAuth() {
 
   async function signOut() {
     await supabase.auth.signOut()
+    // The shopping list copy, queued changes and remembered user kept for offline use (PWA-007, D37).
+    clearOfflineData()
     session.value = null
     user.value = null
     membership.reset()

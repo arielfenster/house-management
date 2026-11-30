@@ -63,6 +63,8 @@ then share the new password privately; the user can sign in with it immediately.
 PR → CI (typecheck, lint, DB types check, vitest incl. RLS tests on local Supabase, build, Playwright smoke) → merge to `main` → Vercel production deploy. Migrations: reviewed in PR, applied to prod before/with deploy (backward-compatible changes preferred).
 
 ## Checklist (Phase 0) — done 2026-11-28
+The offline shell (`/offline-shell`, PWA-007) is prerendered during the build, so `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` must be available to the **build** (Vercel's default for env vars) — as they already are for the public runtime config.
+
 Create Supabase prod project; push migrations; apply the Auth settings above; create Vercel project; set env vars; deploy; confirm HTTPS (required for PWA/push). Verified: HTTPS with HSTS, `/` → `/login`, manifest and service worker served, functions run in `fra1`, live client bundle contains only the publishable key and project URL (no secret key), real signup auto-confirmed and household created, RLS enabled on every `public` table, production schema matches `types/database.types.ts`.
 
 ## Reminder job (Phase 5, NOTIF-008)

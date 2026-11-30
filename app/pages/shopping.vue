@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpDownIcon, ShoppingCartIcon } from '@lucide/vue'
+import { ArrowUpDownIcon, CloudOffIcon, RefreshCwIcon, ShoppingCartIcon } from '@lucide/vue'
 import { useLocalStorage, usePreferredReducedMotion } from '@vueuse/core'
 import type { ShoppingGroup } from '~/composables/use-shopping'
 import { vSortable, type SortableMove } from '~/utils/sortable'
@@ -10,6 +10,8 @@ import { vSortable, type SortableMove } from '~/utils/sortable'
 // items renamed, moved to another section or deleted from their pencil (SHOP-007/008); "+ Add an item" at the end of
 // each section adds right there (SHOP-008a).
 // Arrange mode (SHOP-008): drag handles reorder items (also across sections) and sections. Realtime: SHOP-009.
+// Offline (PWA-007, D37): the list comes from the device copy; item changes are queued and synced later (a line under
+// the add bar says so); section editing and Arrange are hidden until the connection is back.
 const {
   groups,
   sections,
@@ -28,7 +30,27 @@ const {
   moveItem,
   moveSection,
   setDragging,
+  offline,
+  pendingChanges,
+  syncing,
 } = useShopping()
+
+function changes(n: number): string {
+  return n === 1 ? '1 change' : `${n} changes`
+}
+
+/** The offline / sync line under the add bar, or null when everything is saved. */
+const syncStatus = computed((): string | null => {
+  if (offline.value) {
+    return pendingChanges.value
+      ? `Offline · ${changes(pendingChanges.value)} will sync when you’re back online`
+      : 'Offline · changes will sync when you’re back online'
+  }
+  if (pendingChanges.value) {
+    return syncing.value ? `Syncing ${changes(pendingChanges.value)}…` : `${changes(pendingChanges.value)} waiting to sync`
+  }
+  return null
+})
 
 // Section new items go to ('' = none), remembered on this device. Read after mount so the server-rendered select
 // hydrates without a mismatch.
@@ -38,6 +60,13 @@ const savedSections = computed(() => sections.value.filter(s => !s.pending))
 
 /** Arrange mode: rows show drag handles instead of tick and pencil. Off by default so shopping stays one-tap. */
 const arranging = ref(false)
+
+// Leaving arrange mode when the connection drops (it moves sections, which need the server).
+watch(offline, (isOffline) => {
+  if (isOffline) {
+    arranging.value = false
+  }
+})
 
 const topGroup = computed((): ShoppingGroup => groups.value[0] ?? { section: null, items: [] })
 const sectionGroups = computed(() => groups.value.slice(1))
@@ -117,7 +146,7 @@ const loading = initialLoading
           {{ remaining === 0 ? 'All done' : `${remaining} to get` }}
         </span>
         <Button
-          v-if="!isEmpty"
+          v-if="!isEmpty && !offline"
           :variant="arranging ? 'default' : 'ghost'"
           size="sm"
           class="h-9"
@@ -133,6 +162,13 @@ const loading = initialLoading
     <!-- Sticky so it stays reachable while scrolling a long list in the store. -->
     <div v-if="!arranging" class="sticky top-0 z-20 -mx-4 mb-3 bg-background px-4 py-2">
       <ShoppingAddBar v-model:target="addTarget" :sections="savedSections" :add="addItems" />
+      <ClientOnly>
+        <p v-if="syncStatus" class="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground" role="status" data-testid="shopping-sync-status">
+          <CloudOffIcon v-if="offline" class="size-3.5 shrink-0" aria-hidden="true" />
+          <RefreshCwIcon v-else class="size-3.5 shrink-0" :class="{ 'motion-safe:animate-spin': syncing }" aria-hidden="true" />
+          {{ syncStatus }}
+        </p>
+      </ClientOnly>
     </div>
     <p v-else class="mb-3 text-sm text-muted-foreground">
       Drag the handles to reorder sections and items. Items can also be dragged any time: press and hold on a phone.
@@ -140,7 +176,7 @@ const loading = initialLoading
 
     <!-- At the top, above the list. New sections become the add target, so the next items typed go straight in. -->
     <ShoppingNewSection
-      v-if="!loading && !error && !arranging"
+      v-if="!loading && !error && !arranging && !offline"
       class="-mt-1 mb-2"
       :sections="sections"
       :create="createSection"
@@ -204,6 +240,7 @@ const loading = initialLoading
             :sections="sections"
             :rename="renameSection"
             :arranging="arranging"
+            :readonly="offline"
             @delete="deleteSection(group.section!)"
           />
           <!-- Kept mounted when empty so the last row can still animate out, and to accept drops. -->
