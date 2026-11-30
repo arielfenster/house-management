@@ -24,6 +24,8 @@ test('reminder defaults, upcoming reminders and the per-task override', async ({
     await sheet.getByLabel('First due').fill(dueIso)
     await expect(sheet.getByLabel('Remind me')).toHaveValue('')
     await expect(sheet.getByLabel('Remind me').locator('option').first()).toHaveText('Default (1 day before)')
+    // The default is not offered a second time.
+    await expect(sheet.getByLabel('Remind me').locator('option', { hasText: /^1 day before$/ })).toHaveCount(0)
     await sheet.getByRole('button', { name: 'Add task' }).click()
     await expect(sheet).toBeHidden()
 
@@ -96,6 +98,8 @@ test('due time with an hour reminder (FB-006): shown on the row and as the upcom
     const sheet = page.getByRole('dialog', { name: 'New task' })
     await sheet.getByRole('button', { name: 'Tomorrow' }).click()
     await sheet.getByLabel('Time').fill('18:30')
+    // No "24 hours before": "1 day before" covers it.
+    await expect(sheet.getByLabel('Remind me').locator('option', { hasText: '24 hours before' })).toHaveCount(0)
     await sheet.getByLabel('Remind me').selectOption({ label: '3 hours before' })
     await sheet.getByRole('button', { name: 'Add task' }).click()
     await expect(sheet).toBeHidden()

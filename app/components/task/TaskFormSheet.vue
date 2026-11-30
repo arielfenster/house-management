@@ -78,7 +78,11 @@ const { settings: reminderSettings } = useReminderSettings()
 const remindOptions = computed(() => {
   const defaultDays = reminderSettings.value?.reminderDaysBefore
   const days = new Set<number>(REMINDER_DAY_OPTIONS)
-  // An override saved earlier with another value still shows.
+  // "Default (on the due date)" already says it: no second "On the due date" (or whatever the default is) …
+  if (defaultDays !== undefined) {
+    days.delete(defaultDays)
+  }
+  // … unless it is what this task has saved (or another value saved earlier), so the choice still shows.
   if (props.task?.remindDaysBefore != null) {
     days.add(props.task.remindDaysBefore)
   }

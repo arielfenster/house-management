@@ -27,8 +27,8 @@ export function reminderDaysLabel(days: number): string {
   return days === 1 ? '1 day before' : `${days} days before`
 }
 
-/** Choices for "hours before" (tasks with a due time, FB-006). */
-export const REMINDER_HOUR_OPTIONS = [1, 2, 3, 6, 12, 24] as const
+/** Choices for "hours before" (tasks with a due time, FB-006). No 24: "1 day before" covers it. */
+export const REMINDER_HOUR_OPTIONS = [1, 2, 3, 6, 12] as const
 export const REMINDER_HOURS_BEFORE_MAX = 48
 
 export function reminderHoursLabel(hours: number): string {
