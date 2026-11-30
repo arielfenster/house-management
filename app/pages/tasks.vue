@@ -1,5 +1,20 @@
 <script setup lang="ts">
-import { CloudOffIcon, ListChecksIcon, PlusIcon, RefreshCwIcon } from '@lucide/vue'
+import {
+  CalendarIcon,
+  CheckCheckIcon,
+  CloudOffIcon,
+  DoorOpenIcon,
+  ListChecksIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SquareCheckIcon,
+  TagIcon,
+  Trash2Icon,
+  UserRoundIcon,
+} from '@lucide/vue'
+import type { Component } from 'vue'
+import type { BulkOption } from '~/components/task/TaskBulkSheet.vue'
+import { taskCount, type BulkField } from '#shared/task-bulk'
 import type { TaskListItem } from '~/composables/use-tasks'
 import { countByStatus, filterTasks, groupTasks } from '#shared/task-filter'
 
@@ -19,10 +34,125 @@ const {
   complete,
   saveTask,
   deleteTask,
+  completeMany,
+  deleteMany,
+  updateMany,
   offline,
   pendingCompletions,
   syncing,
 } = useTasks()
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Multi-select edit (FB-005, D41): "Multi-select" turns the rows into checkboxes; a bar at the bottom applies one
+// action to every selected task (one Undo).
+// ---------------------------------------------------------------------------------------------------------------------
+const selecting = ref(false)
+const selection = ref(new Set<string>())
+
+function toggleSelecting() {
+  selecting.value = !selecting.value
+  selection.value = new Set()
+}
+
+function toggleSelected(id: string) {
+  const next = new Set(selection.value)
+  if (next.has(id)) {
+    next.delete(id)
+  } else {
+    next.add(id)
+  }
+  selection.value = next
+}
+
+/** Selected tasks that are still shown (a task can leave the list while selected). */
+const selectedIds = computed(() => visibleTasks.value.filter(t => selection.value.has(t.id)).map(t => t.id))
+const allSelected = computed(() => visibleTasks.value.length > 0 && selectedIds.value.length === visibleTasks.value.length)
+
+function toggleAll() {
+  selection.value = allSelected.value ? new Set() : new Set(visibleTasks.value.map(t => t.id))
+}
+
+function finishSelecting() {
+  selecting.value = false
+  selection.value = new Set()
+}
+
+function bulkComplete() {
+  completeMany(selectedIds.value)
+  finishSelecting()
+}
+
+function bulkDelete() {
+  deleteMany(selectedIds.value)
+  finishSelecting()
+}
+
+/** The field being picked in the bulk sheet. */
+const bulkField = ref<BulkField | null>(null)
+
+const bulkOptions = computed((): BulkOption[] => {
+  switch (bulkField.value) {
+    case 'assignedTo':
+      return [{ value: null, label: 'Anyone' }, ...members.value.map(m => ({ value: m.id, label: m.displayName }))]
+    case 'categoryId':
+      return [{ value: null, label: 'None' }, ...categories.value.map(c => ({ value: c.id, label: c.name }))]
+    case 'roomId':
+      return [{ value: null, label: 'None' }, ...rooms.value.map(r => ({ value: r.id, label: r.name }))]
+    default:
+      return []
+  }
+})
+
+/** Toast wording per field, e.g. "Room set to Kitchen for 3 tasks". */
+function bulkDescription(field: BulkField, value: string | null): string {
+  const label = bulkOptions.value.find(o => o.value === value)?.label
+  switch (field) {
+    case 'assignedTo':
+      return value ? `Assigned to ${label}` : 'Unassigned'
+    case 'categoryId':
+      return value ? `Category set to ${label}` : 'Category cleared'
+    case 'roomId':
+      return value ? `Room set to ${label}` : 'Room cleared'
+    case 'dueDate':
+      return 'Due date set'
+  }
+}
+
+async function applyBulk(value: string | null) {
+  const field = bulkField.value
+  if (!field) {
+    return
+  }
+  // The label comes from the open picker's options: read it before closing the sheet.
+  const description = bulkDescription(field, value)
+  bulkField.value = null
+  await updateMany(selectedIds.value, field, value, description)
+}
+
+interface BulkAction {
+  key: string
+  label: string
+  icon: Component
+  run: () => void
+  destructive?: boolean
+}
+
+const BULK_ACTIONS: BulkAction[] = [
+  { key: 'complete', label: 'Complete', icon: CheckCheckIcon, run: bulkComplete },
+  { key: 'assign', label: 'Assign', icon: UserRoundIcon, run: () => {
+ bulkField.value = 'assignedTo' 
+} },
+  { key: 'category', label: 'Category', icon: TagIcon, run: () => {
+ bulkField.value = 'categoryId' 
+} },
+  { key: 'room', label: 'Room', icon: DoorOpenIcon, run: () => {
+ bulkField.value = 'roomId' 
+} },
+  { key: 'due', label: 'Due date', icon: CalendarIcon, run: () => {
+ bulkField.value = 'dueDate' 
+} },
+  { key: 'delete', label: 'Delete', icon: Trash2Icon, run: bulkDelete, destructive: true },
+]
 
 function completions(n: number): string {
   return n === 1 ? '1 completion' : `${n} completions`
@@ -130,10 +260,20 @@ async function onListsChanged() {
 </script>
 
 <template>
-  <div class="pb-20 md:pb-0">
-    <!-- pb-20 (phones): room under the list for the floating "New task" button. -->
+  <div :class="selecting ? 'pb-36 md:pb-28' : 'pb-20 md:pb-0'">
+    <!-- pb-20 (phones): room under the list for the floating "New task" button; more while the select bar shows. -->
     <PageHeader title="Tasks">
       <template #actions>
+        <Button
+          :variant="selecting ? 'default' : 'ghost'"
+          size="sm"
+          class="h-9"
+          :aria-pressed="selecting"
+          @click="toggleSelecting"
+        >
+          <SquareCheckIcon v-if="!selecting" />
+          {{ selecting ? 'Done' : 'Multi-select' }}
+        </Button>
         <!-- Desktop: in the header. Phones use the floating button below (thumb reach, away from the account icon). -->
         <Button size="sm" class="hidden md:inline-flex" @click="openNew">
           <PlusIcon />
@@ -180,8 +320,11 @@ async function onListsChanged() {
         :task="task"
         :today="today"
         :assignee-name="task.assignedTo ? memberNames.get(task.assignedTo) : null"
+        :selecting="selecting"
+        :selected="selection.has(task.id)"
         @complete="complete(task)"
         @open="openTask(task)"
+        @toggle="toggleSelected(task.id)"
       />
     </ul>
 
@@ -229,12 +372,60 @@ async function onListsChanged() {
 
     <!-- Phones: floating "New task" button, bottom right just above the nav bar. -->
     <Button
+      v-if="!selecting"
       class="fixed end-4 bottom-[calc(4rem+env(safe-area-inset-bottom)+0.75rem)] z-30 h-14 gap-2 rounded-full px-5 text-base shadow-lg md:hidden"
       @click="openNew"
     >
       <PlusIcon class="size-5" />
       New task
     </Button>
+
+    <!-- Multi-select bar (FB-005): above the nav bar on phones, at the bottom of the content on desktop. -->
+    <div
+      v-if="selecting"
+      class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t bg-background shadow-[0_-4px_12px_rgb(0_0_0/0.06)] md:bottom-0 md:left-56"
+      role="toolbar"
+      aria-label="Selected tasks"
+      data-testid="task-select-bar"
+    >
+      <div class="mx-auto max-w-[720px] px-4 py-2">
+        <div class="flex items-center gap-2">
+          <p class="min-w-0 flex-1 text-sm font-medium" aria-live="polite">
+            {{ selectedIds.length ? `${taskCount(selectedIds.length)} selected` : 'Select tasks' }}
+          </p>
+          <Button variant="ghost" size="sm" :disabled="!visibleTasks.length" @click="toggleAll">
+            {{ allSelected ? 'Select none' : 'Select all' }}
+          </Button>
+          <Button variant="ghost" size="sm" @click="finishSelecting">
+            Cancel
+          </Button>
+        </div>
+        <!-- Six equal columns: all actions fit on a phone without sideways scrolling. -->
+        <div class="-mx-1 mt-1 grid grid-cols-6 pb-1">
+          <Button
+            v-for="action in BULK_ACTIONS"
+            :key="action.key"
+            variant="ghost"
+            class="h-14 min-w-0 flex-col gap-1 px-0.5 text-[11px]"
+            :class="action.destructive ? 'text-destructive hover:text-destructive' : ''"
+            :disabled="!selectedIds.length"
+            @click="action.run"
+          >
+            <component :is="action.icon" class="size-5" aria-hidden="true" />
+            {{ action.label }}
+          </Button>
+        </div>
+      </div>
+    </div>
+
+    <TaskBulkSheet
+      :field="bulkField"
+      :options="bulkOptions"
+      :count="selectedIds.length"
+      :today="today"
+      @apply="applyBulk"
+      @close="bulkField = null"
+    />
 
     <TaskFiltersSheet
       v-model:open="filtersOpen"

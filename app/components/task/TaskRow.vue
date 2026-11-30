@@ -13,11 +13,15 @@ const props = defineProps<{
   assigneeName?: string | null
   /** The list is grouped by this (FB-003): its value is in the section heading, so the row leaves it out. */
   groupedBy?: 'room' | 'category' | null
+  /** Multi-select mode (FB-005): a square checkbox selects the row; tapping anywhere toggles it. */
+  selecting?: boolean
+  selected?: boolean
 }>()
 
 const emit = defineEmits<{
   complete: []
   open: []
+  toggle: []
 }>()
 
 const due = computed(() => dueLabel(props.task.dueDate, props.today))
@@ -73,9 +77,27 @@ function onCheck() {
   <!-- `hover:` only applies on devices that can hover (Tailwind v4), so phones get no sticky highlight. -->
   <li
     class="flex min-h-14 items-center gap-1 border-b border-foreground/10 ps-1 pe-3 transition-colors last:border-b-0 hover:bg-muted"
-    :class="{ 'opacity-60': props.task.pending }"
+    :class="{ 'opacity-60': props.task.pending, 'bg-primary/5': props.selecting && props.selected }"
   >
+    <!-- Multi-select (FB-005): a square box instead of the completion circle. -->
     <button
+      v-if="props.selecting"
+      type="button"
+      role="checkbox"
+      :aria-checked="props.selected"
+      :aria-label="`Select ${props.task.title}`"
+      :disabled="props.task.pending"
+      class="group grid size-11 shrink-0 place-items-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      @click="emit('toggle')"
+    >
+      <span
+        class="grid size-5 place-items-center rounded-[5px] border-2 border-muted-foreground/40 transition-colors group-aria-checked:border-primary group-aria-checked:bg-primary"
+      >
+        <CheckIcon class="size-3 stroke-3 text-primary-foreground opacity-0 group-aria-checked:opacity-100" aria-hidden="true" />
+      </span>
+    </button>
+    <button
+      v-else
       type="button"
       role="checkbox"
       :aria-checked="checked"
@@ -94,12 +116,13 @@ function onCheck() {
       </span>
     </button>
 
-    <!-- The rest of the row opens the task (edit sheet). -->
+    <!-- The rest of the row opens the task (edit sheet); while selecting it toggles the selection. -->
     <button
       type="button"
       class="flex min-h-14 min-w-0 flex-1 items-center gap-2 rounded-md text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default"
       :disabled="props.task.pending"
-      @click="emit('open')"
+      :tabindex="props.selecting ? -1 : undefined"
+      @click="props.selecting ? emit('toggle') : emit('open')"
     >
       <span class="min-w-0 flex-1 py-2">
         <!-- Long titles wrap (up to 3 lines, then …) instead of being cut to one line (FB-001). -->

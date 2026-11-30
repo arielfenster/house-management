@@ -1,10 +1,12 @@
 import { useEventListener, useIntervalFn, useNow, useOnline } from '@vueuse/core'
+import type { Database } from '~~/types/database.types'
 import { toast } from 'vue-sonner'
 import { API_ROUTES } from '#shared/routes'
 import { isRecurrenceUnit, localToday, nextDueDate, type RecurrenceUnit } from '#shared/recurrence'
 import { dueLabel, sortTasks } from '#shared/task-list'
 import { taskErrorMessage, type QuickAddTaskInput, type TaskFormColumns } from '#shared/validation/task'
 import { tasksSnapshotSchema, type TaskCompletionOp } from '#shared/task-outbox'
+import { BULK_COLUMNS, taskCount, undoGroups, type BulkField } from '#shared/task-bulk'
 
 /** A row of the task list (open tasks only; completed one-time tasks are deleted, D40). */
 export interface TaskListItem {
@@ -42,6 +44,15 @@ interface CompleteResponse {
 
 const UNDO_TOAST_MS = 8000
 const NEEDS_CONNECTION = 'You’re offline. Only completing tasks works offline.'
+
+type TaskUpdate = Database['public']['Tables']['tasks']['Update']
+
+/** The typed update for one multi-select field (FB-005). */
+function bulkUpdate(field: BulkField, value: string | null): TaskUpdate {
+  const update: TaskUpdate = {}
+  update[BULK_COLUMNS[field]] = value
+  return update
+}
 
 const TASK_COLUMNS = 'id, title, description, kind, due_date, recurrence_unit, recurrence_interval, assigned_to, remind_days_before, visibility, created_by, category_id, room_id, last_completed_at, completed_at, created_at, task_categories(name), rooms(name)'
 
@@ -412,10 +423,12 @@ export function useTasks() {
       toast.error(`Could not complete “${entry.before.title}”. Please try again.`)
       return
     }
-    replace(id, null)
+    if (entry.before.kind === 'one_time') {
+      replace(id, null)
+    }
     unhide(id)
-    if (outcome === 'skipped') {
-      // Someone else completed or changed it first: show the server's list.
+    if (outcome === 'skipped' || entry.before.kind === 'recurring') {
+      // A repeating task (bulk complete) shows its next due date; or someone else was first: the server's list.
       void refresh()
     }
   }
@@ -439,6 +452,177 @@ export function useTasks() {
         },
       },
     })
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Multi-select edit (FB-005, D41): one action for several tasks, one toast with Undo.
+  // ---------------------------------------------------------------------------------------------------------------
+
+  function selectedTasks(ids: readonly string[]): TaskListItem[] {
+    const wanted = new Set(ids)
+    return data.value.filter(t => wanted.has(t.id))
+  }
+
+  /**
+   * Completes several tasks. Online: they leave the list at once and are sent when the undo window ends (one-time
+   * tasks are deleted, repeating ones move on). Offline: queued at once, as for a single task.
+   */
+  function completeMany(ids: readonly string[]) {
+    const chosen = selectedTasks(ids)
+    if (!chosen.length) {
+      return
+    }
+    const queuedAt = new Date().toISOString()
+    const entries = chosen.map(task => ({
+      before: { ...task },
+      op: {
+        taskId: task.id,
+        expectedDueDate: task.dueDate,
+        queuedAt,
+        oneTime: task.kind === 'one_time',
+      } satisfies TaskCompletionOp,
+    }))
+    if (offline.value || outbox.hasPending.value) {
+      for (const { before, op } of entries) {
+        outbox.queue(op)
+        if (before.kind === 'recurring' && before.recurrenceUnit && before.recurrenceInterval) {
+          replace(before.id, {
+            ...before,
+            dueDate: nextDueDate(today.value, before.recurrenceUnit, before.recurrenceInterval),
+            lastCompletedAt: queuedAt,
+          })
+        } else {
+          replace(before.id, null)
+        }
+      }
+      toast.success(`Completed ${taskCount(entries.length)} · will sync when you’re back online`, {
+        duration: UNDO_TOAST_MS,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            for (const { before, op } of entries) {
+              if (outbox.cancel(queued => queued.taskId === op.taskId && queued.queuedAt === op.queuedAt)) {
+                replace(before.id, before)
+              }
+            }
+          },
+        },
+      })
+      return
+    }
+    hiddenIds.value = new Set([...hiddenIds.value, ...chosen.map(t => t.id)])
+    const timer = setTimeout(() => {
+      for (const { before } of entries) {
+        void sendOneTime(before.id)
+      }
+    }, UNDO_TOAST_MS)
+    for (const entry of entries) {
+      pendingCompletes.set(entry.before.id, {
+        timer,
+        ...entry,
+      })
+    }
+    toast.success(`Completed ${taskCount(entries.length)}`, {
+      duration: UNDO_TOAST_MS,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          clearTimeout(timer)
+          for (const { before } of entries) {
+            pendingCompletes.delete(before.id)
+            unhide(before.id)
+          }
+        },
+      },
+    })
+  }
+
+  /** Deletes several tasks, with one Undo (the deletes run when the window ends, like a single Delete). */
+  function deleteMany(ids: readonly string[]) {
+    if (offline.value) {
+      toast(NEEDS_CONNECTION)
+      return
+    }
+    const chosen = selectedTasks(ids)
+    if (!chosen.length) {
+      return
+    }
+    hiddenIds.value = new Set([...hiddenIds.value, ...chosen.map(t => t.id)])
+    const timer = setTimeout(() => {
+      for (const task of chosen) {
+        void deleteNow(task.id)
+      }
+    }, UNDO_TOAST_MS)
+    for (const task of chosen) {
+      pendingDeletes.set(task.id, timer)
+    }
+    toast(`Deleted ${taskCount(chosen.length)}`, {
+      duration: UNDO_TOAST_MS,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          clearTimeout(timer)
+          for (const task of chosen) {
+            pendingDeletes.delete(task.id)
+            unhide(task.id)
+          }
+        },
+      },
+    })
+  }
+
+  /** Writes one field to several tasks (one statement under RLS) and shows the saved rows. */
+  async function writeField(ids: readonly string[], field: BulkField, value: string | null): Promise<boolean> {
+    const { data: rows, error: updateError } = await supabase
+      .from('tasks')
+      .update(bulkUpdate(field, value))
+      .in('id', [...ids])
+      .select(TASK_COLUMNS)
+    if (updateError) {
+      return false
+    }
+    for (const row of rows) {
+      replace(row.id, toItem(row))
+    }
+    return true
+  }
+
+  /**
+   * Sets assignee, category, room or due date on several tasks, then offers Undo (each task gets its own previous
+   * value back). Resolves to false if nothing was changed.
+   */
+  async function updateMany(ids: readonly string[], field: BulkField, value: string | null, description: string): Promise<boolean> {
+    if (offline.value) {
+      toast(NEEDS_CONNECTION)
+      return false
+    }
+    const chosen = selectedTasks(ids)
+    if (!chosen.length) {
+      return false
+    }
+    const previous = undoGroups(chosen.map(task => ({
+      id: task.id,
+      value: task[field],
+    })))
+    if (!(await writeField(chosen.map(t => t.id), field, value))) {
+      toast.error(`Could not update ${taskCount(chosen.length)}. Please try again.`)
+      await refresh()
+      return false
+    }
+    toast.success(`${description} for ${taskCount(chosen.length)}`, {
+      duration: UNDO_TOAST_MS,
+      action: {
+        label: 'Undo',
+        onClick: async () => {
+          const results = await Promise.all(previous.map(group => writeField(group.ids, field, group.value)))
+          if (results.some(ok => !ok)) {
+            toast.error('Could not undo every change.')
+            await refresh()
+          }
+        },
+      },
+    })
+    return true
   }
 
   /** Create (no id) or update a task from the form (TASKS-007). New tasks are shared (D15). */
@@ -523,6 +707,9 @@ export function useTasks() {
     complete,
     saveTask,
     deleteTask,
+    completeMany,
+    deleteMany,
+    updateMany,
     timezone,
     /** No connection to the server: completions are queued, other changes need the connection. */
     offline,

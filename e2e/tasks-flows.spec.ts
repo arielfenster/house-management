@@ -4,7 +4,7 @@ import { deleteUser, newUser } from './support/users'
 
 // TASKS-011: the main task workflows end to end, on the phone and desktop projects:
 // repeating task completion (next due date + history), inline categories/rooms with filters and search,
-// grouping by room (FB-003), one-time completion deletes (FB-004), and a phone layout check.
+// grouping by room (FB-003), one-time completion deletes (FB-004), multi-select edit (FB-005), and a phone layout check.
 
 function taskList(page: Page) {
   return page.getByRole('list', { name: 'Tasks' })
@@ -183,6 +183,56 @@ test('completing a one-time task deletes it after the undo window (no Done tab)'
     await page.reload()
     await expect(page.getByLabel('Quick add a task')).toBeVisible()
     await expect(row(page, 'Fix bathroom faucet')).toHaveCount(0)
+  } finally {
+    await deleteUser(user.email)
+  }
+})
+
+test('multi-select: set a due date on several tasks (with Undo), then complete them together', async ({ page }, testInfo) => {
+  const user = newUser(`multi-${testInfo.project.name}`)
+  try {
+    await signUpWithHousehold(page, user)
+    for (const title of ['Water plants', 'Descale the kettle', 'Fix bathroom faucet']) {
+      await page.getByLabel('Quick add a task').fill(title)
+      await page.getByLabel('Quick add a task').press('Enter')
+      await expect(row(page, title)).toBeVisible()
+    }
+
+    await page.getByRole('button', { name: 'Multi-select' }).click()
+    const bar = page.getByTestId('task-select-bar')
+    await expect(bar).toContainText('Select tasks')
+    // Tapping a row selects it (it does not open or complete it).
+    await row(page, 'Water plants').getByRole('button', { name: /Water plants/ }).click()
+    await page.getByRole('checkbox', { name: 'Select Descale the kettle' }).click()
+    await expect(bar).toContainText('2 tasks selected')
+
+    await bar.getByRole('button', { name: 'Due date' }).click()
+    const picker = page.getByRole('dialog', { name: 'Set due date' })
+    await picker.getByRole('button', { name: 'Tomorrow' }).click()
+    await expect(page.getByText('Due date set for 2 tasks')).toBeVisible()
+    await expect(row(page, 'Water plants')).toContainText('Tomorrow')
+    await expect(row(page, 'Descale the kettle')).toContainText('Tomorrow')
+    await expect(row(page, 'Fix bathroom faucet')).not.toContainText('Tomorrow')
+
+    // Undo gives each task its own previous value back (no date).
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(row(page, 'Water plants')).not.toContainText('Tomorrow')
+    await expect(row(page, 'Descale the kettle')).not.toContainText('Tomorrow')
+
+    // Still selected: complete both; one toast; they leave the list and are gone after the undo window.
+    await expect(bar).toContainText('2 tasks selected')
+    const sent = page.waitForResponse(r => r.url().includes('/complete') && r.request().method() === 'POST', { timeout: 15_000 })
+    await bar.getByRole('button', { name: 'Complete' }).click()
+    await expect(page.getByText('Completed 2 tasks')).toBeVisible()
+    await expect(bar).toBeHidden()
+    await expect(row(page, 'Water plants')).toHaveCount(0)
+    await expect(row(page, 'Descale the kettle')).toHaveCount(0)
+    await sent
+    await page.waitForTimeout(1000)
+    await page.reload()
+    await expect(row(page, 'Fix bathroom faucet')).toBeVisible()
+    await expect(row(page, 'Water plants')).toHaveCount(0)
+    await expect(row(page, 'Descale the kettle')).toHaveCount(0)
   } finally {
     await deleteUser(user.email)
   }
