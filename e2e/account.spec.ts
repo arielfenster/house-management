@@ -38,3 +38,25 @@ test('FB-007: change your name; it is saved and shown in the assignee filter', a
     await deleteUser(user.email)
   }
 })
+
+test('FB-008: rename the household; the sheet title follows and it is saved', async ({ page }, testInfo) => {
+  const user = newUser(`account-home-${testInfo.project.name}`)
+  try {
+    await signUpWithHousehold(page, user, 'E2E home')
+    let sheet = await openAccount(page)
+    await expect(sheet.getByRole('heading', { name: 'E2E home' })).toBeVisible()
+    const name = sheet.getByLabel('Household name')
+    await name.fill('הבית שלנו')
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText('Household renamed.')).toBeVisible()
+    await expect(sheet.getByRole('heading', { name: 'הבית שלנו' })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await page.reload()
+    await waitForHydration(page)
+    sheet = await openAccount(page)
+    await expect(sheet.getByLabel('Household name')).toHaveValue('הבית שלנו')
+  } finally {
+    await deleteUser(user.email)
+  }
+})

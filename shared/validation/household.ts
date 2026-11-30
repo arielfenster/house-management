@@ -5,13 +5,16 @@ import { ROUTES } from '../routes'
 export const HOUSEHOLD_NAME_MAX_LENGTH = 100
 export const INVITE_CODE_MIN_LENGTH = 12
 
+/** Household name (creating one, and renaming it from the account sheet — FB-008). */
+export const householdNameSchema = v.pipe(
+  v.string(),
+  v.trim(),
+  v.nonEmpty('Enter a household name.'),
+  v.maxLength(HOUSEHOLD_NAME_MAX_LENGTH, `Use at most ${HOUSEHOLD_NAME_MAX_LENGTH} characters.`),
+)
+
 export const createHouseholdSchema = v.object({
-  name: v.pipe(
-    v.string(),
-    v.trim(),
-    v.nonEmpty('Enter a household name.'),
-    v.maxLength(HOUSEHOLD_NAME_MAX_LENGTH, `Use at most ${HOUSEHOLD_NAME_MAX_LENGTH} characters.`),
-  ),
+  name: householdNameSchema,
   timezone: v.pipe(v.string(), v.trim(), v.nonEmpty('Choose a timezone.')),
 })
 

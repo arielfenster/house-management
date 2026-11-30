@@ -10,7 +10,7 @@ Implementation (FOUNDATION-016): `FormField` defaults to `dir="auto"` (pass `dir
 - Mobile: fixed bottom bar, 5 items (Tasks, Files, Shopping, Gift cards, Notifications — Gift cards added in Phase 4, D29), icon + label, clear active state, `padding-bottom: env(safe-area-inset-bottom)`.
 - Desktop (≥ md): compact left sidebar, same 5 items; content max-width ~ 720px for lists (not stretched).
 - `/` redirects to `/tasks`. No dashboard, no sub-navigation.
-- Household & account (your name (FB-007), name, invite link/code, install the app (PWA-001, D35), log out) live in one **account sheet** (`AccountSheet`, a `ResponsiveSheet`), opened from the page header icon on mobile and the sidebar footer on desktop — not a fifth nav item.
+- Household & account (your name (FB-007), household name — any member can rename it (FB-008), invite link/code, install the app (PWA-001, D35), log out) live in one **account sheet** (`AccountSheet`, a `ResponsiveSheet`), opened from the page header icon on mobile and the sidebar footer on desktop — not a fifth nav item.
 - Page header is small (title + 1–2 actions). No oversized headings.
 
 ## Visual style
