@@ -343,7 +343,7 @@ async function onListsChanged() {
       >
         <h2
           :id="`task-group-${group.key || 'none'}`"
-          class="flex items-baseline gap-2 border-b border-foreground/10 bg-muted/50 px-4 pt-3 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+          class="flex items-baseline gap-2 border-b border-foreground/15 bg-group-heading px-4 pt-3 pb-1.5 text-xs font-semibold tracking-wide text-group-heading-foreground uppercase"
         >
           <span class="min-w-0 truncate" dir="auto">{{ group.name ?? noGroupName }}</span>
           <span class="font-normal tabular-nums">{{ group.tasks.length }}</span>

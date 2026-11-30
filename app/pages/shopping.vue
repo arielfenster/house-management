@@ -202,7 +202,7 @@ const loading = initialLoading
         aria-label="Items without a section"
         :class="{ 'border-b border-foreground/10 last:border-b-0': topGroup.items.length || arranging }"
       >
-        <p v-if="arranging" class="border-b border-foreground/10 bg-muted/50 px-3 pt-3 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <p v-if="arranging" class="border-b border-foreground/15 bg-group-heading px-3 pt-3 pb-1.5 text-xs font-semibold tracking-wide text-group-heading-foreground uppercase">
           No section
         </p>
         <TransitionGroup

@@ -63,9 +63,9 @@ watch(() => props.arranging, () => {
 </script>
 
 <template>
-  <div class="border-b border-foreground/10 bg-muted/50">
+  <div class="border-b border-foreground/15 bg-group-heading">
     <div v-if="!editing" class="flex items-center gap-1 ps-3">
-      <h2 :id="headingId" class="min-w-0 flex-1 truncate pt-3 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase" dir="auto">
+      <h2 :id="headingId" class="min-w-0 flex-1 truncate pt-3 pb-1.5 text-xs font-semibold tracking-wide text-group-foreground uppercase" dir="auto">
         {{ props.section.name }}
       </h2>
       <span
