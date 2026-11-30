@@ -1,4 +1,7 @@
 import * as v from 'valibot'
+import type { OpOutcome } from './outbox'
+
+export type { OpOutcome } from './outbox'
 
 /**
  * Offline shopping (PWA-007, D37): item changes that could not reach the server are kept, in order, in an outbox on
@@ -58,15 +61,6 @@ export const shoppingSnapshotSchema = v.object({
 })
 
 export type ShoppingSnapshot = v.InferOutput<typeof shoppingSnapshotSchema>
-
-/**
- * How one write ended:
- * - done: applied (or already applied: a repeated insert of the same ids)
- * - skipped: the item is gone on the server, so the change no longer applies (delete wins)
- * - network: the server could not be reached; keep the change and try again later
- * - failed: the server refused it for another reason; dropped, with a notice
- */
-export type OpOutcome = 'done' | 'skipped' | 'network' | 'failed'
 
 /** The parts of a supabase-js error result that decide the outcome. */
 export interface WriteResult {

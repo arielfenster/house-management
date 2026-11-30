@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ListChecksIcon, PlusIcon } from '@lucide/vue'
+import { CloudOffIcon, ListChecksIcon, PlusIcon, RefreshCwIcon } from '@lucide/vue'
 import type { TaskListItem } from '~/composables/use-tasks'
 import { countByStatus, filterTasks, matchesFacets } from '#shared/task-filter'
 import { doneLabel } from '#shared/task-list'
@@ -7,6 +7,8 @@ import { doneLabel } from '#shared/task-list'
 // Tasks: "New task" (full form; header on desktop, floating button on phones), quick add, search + Filters sheet + status tabs (TASKS-009),
 // open tasks sorted overdue → soonest → undated, one-tap completion with undo (TASKS-006),
 // create/edit/delete sheet (TASKS-007/008) with history (TASKS-010).
+// Offline (PWA-008, D37): the list comes from the device copy; completing is queued and synced later (a line under
+// quick add says so); other changes say they need the connection.
 const {
   tasks,
   today,
@@ -24,7 +26,27 @@ const {
   completedError,
   loadCompleted,
   reopen,
+  offline,
+  pendingCompletions,
+  syncing,
 } = useTasks()
+
+function completions(n: number): string {
+  return n === 1 ? '1 completion' : `${n} completions`
+}
+
+/** The offline / sync line under quick add, or null when everything is saved. */
+const syncStatus = computed((): string | null => {
+  if (offline.value) {
+    return pendingCompletions.value
+      ? `Offline · ${completions(pendingCompletions.value)} will sync when you’re back online`
+      : 'Offline · you can still complete tasks; they sync when you’re back online'
+  }
+  if (pendingCompletions.value) {
+    return syncing.value ? `Syncing ${completions(pendingCompletions.value)}…` : `${completions(pendingCompletions.value)} waiting to sync`
+  }
+  return null
+})
 const { data: members } = useHouseholdMembers()
 const { values: categories } = useTaskList('task_categories')
 const { values: rooms } = useTaskList('rooms')
@@ -145,6 +167,13 @@ async function onListsChanged() {
     </PageHeader>
 
     <TaskQuickAdd v-model="quickTitle" :add="quickAdd" class="mb-3" />
+    <ClientOnly>
+      <p v-if="syncStatus" class="-mt-1 mb-3 flex items-center gap-1.5 text-xs text-muted-foreground" role="status" data-testid="tasks-sync-status">
+        <CloudOffIcon v-if="offline" class="size-3.5 shrink-0" aria-hidden="true" />
+        <RefreshCwIcon v-else class="size-3.5 shrink-0" :class="{ 'motion-safe:animate-spin': syncing }" aria-hidden="true" />
+        {{ syncStatus }}
+      </p>
+    </ClientOnly>
 
     <TaskToolbar
       :counts="counts"

@@ -1,18 +1,20 @@
 import * as v from 'valibot'
 
-// Data kept on this device for offline use (PWA-007, D37), in localStorage under one prefix so logging out can
-// remove all of it. Only the signed-in member's own household data (shopping list, queued changes, who is signed in);
-// never gift-card codes or files. Client only; every read is validated and a bad value counts as missing.
+// Data kept on this device for offline use (PWA-007/008, D37), in localStorage under one prefix so logging out can
+// remove all of it. Only the signed-in member's own household data (shopping list, open tasks, queued changes, who is
+// signed in); never gift-card codes or files. Client only; every read is validated and a bad value counts as missing.
 
 const PREFIX = 'house:offline:'
 
 export const OFFLINE_KEYS = {
   /** The last signed-in user and their household, for starting the app offline. */
   identity: 'identity',
+  /** Open tasks snapshot (and the household timezone) of one user + household. */
+  tasks: (userId: string, householdId: string) => `tasks:${userId}:${householdId}`,
   /** Shopping list snapshot of one user + household. */
   shopping: (userId: string, householdId: string) => `shopping:${userId}:${householdId}`,
-  /** Shopping changes waiting to be sent, per user. */
-  shoppingOutbox: (userId: string) => `shopping-outbox:${userId}`,
+  /** Changes waiting to be sent (utils/outbox.ts), per queue and user. */
+  outbox: (name: string, userId: string) => `outbox:${name}:${userId}`,
 } as const
 
 export function readOffline<TSchema extends v.GenericSchema>(key: string, schema: TSchema): v.InferOutput<TSchema> | null {

@@ -1,9 +1,10 @@
-import { useEventListener, useIntervalFn, useNow } from '@vueuse/core'
+import { useEventListener, useIntervalFn, useNow, useOnline } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { API_ROUTES } from '#shared/routes'
 import { isRecurrenceUnit, localToday, nextDueDate, type RecurrenceUnit } from '#shared/recurrence'
 import { dueLabel, sortTasks } from '#shared/task-list'
 import { taskErrorMessage, type QuickAddTaskInput, type TaskFormColumns } from '#shared/validation/task'
+import { tasksSnapshotSchema, type TaskCompletionOp } from '#shared/task-outbox'
 
 /** A row of the task list. Open tasks, or (Done tab) completed one-time tasks with `completedAt` set. */
 export interface TaskListItem {
@@ -39,6 +40,7 @@ interface CompleteResponse {
 }
 
 const UNDO_TOAST_MS = 8000
+const NEEDS_CONNECTION = 'You’re offline. Only completing tasks works offline.'
 
 const TASK_COLUMNS = 'id, title, description, kind, due_date, recurrence_unit, recurrence_interval, assigned_to, remind_days_before, visibility, created_by, category_id, room_id, last_completed_at, completed_at, created_at, task_categories(name), rooms(name)'
 
@@ -100,13 +102,35 @@ function apiErrorCode(error: unknown): string | undefined {
  * plus the completed one-time tasks for the Done tab (loaded on demand, newest first).
  * Reads and writes go straight to Supabase under RLS; completion goes through POST /api/tasks/:id/complete
  * (next due date in the household timezone). Updates are optimistic and rolled back on failure.
+ *
+ * Offline (PWA-008, D37): the open tasks and the household timezone are saved on the device and shown from there when
+ * the server cannot be reached (also when the app starts offline). Completing works offline — it is queued
+ * (use-task-outbox.ts) and sent when back online; other changes say they need the connection.
  */
 export function useTasks() {
   const supabase = useSupabaseClient()
   const { membership } = useMembership()
   const { data: household } = useCurrentHousehold()
   const householdId = computed(() => membership.value?.householdId ?? null)
-  const timezone = computed(() => household.value?.timezone ?? 'UTC')
+  const userId = computed(() => membership.value?.userId ?? null)
+  const outbox = useTaskOutbox()
+
+  // Offline: the browser says so, or the last load could not reach the server (weak signal often looks "online").
+  const online = useOnline()
+  const unreachable = ref(false)
+  const offline = computed(() => !online.value || unreachable.value)
+
+  function snapshotKey(): string | null {
+    return userId.value && householdId.value ? OFFLINE_KEYS.tasks(userId.value, householdId.value) : null
+  }
+
+  function savedSnapshot() {
+    const key = import.meta.client ? snapshotKey() : null
+    return key ? readOffline(key, tasksSnapshotSchema) : null
+  }
+
+  // The household (and its timezone) is not loaded offline: use the timezone saved with the tasks.
+  const timezone = computed(() => household.value?.timezone ?? savedSnapshot()?.timezone ?? 'UTC')
 
   // "Today" in the household timezone; re-evaluated every minute so labels roll over at midnight.
   const now = useNow({ scheduler: tick => useIntervalFn(tick, 60_000) })
@@ -118,19 +142,33 @@ export function useTasks() {
       if (!householdId.value) {
         return []
       }
-      const { data: rows, error: queryError } = await supabase
+      const result = await supabase
         .from('tasks')
         .select(TASK_COLUMNS)
         .eq('household_id', householdId.value)
         .is('completed_at', null)
-      if (queryError) {
+      if (result.error) {
+        if (isNetworkFailure(result)) {
+          // Keep showing what we have, or the copy saved on this device; with nothing to show, report the error.
+          unreachable.value = true
+          const current = data.value.length ? data.value : savedSnapshot()?.tasks
+          if (current) {
+            return current
+          }
+        }
         throw createError({ statusCode: 500, statusMessage: 'Could not load tasks.' })
       }
-      return rows.map(toItem)
+      unreachable.value = false
+      // Completions queued offline are not on the server yet: keep the screen; it reloads once they are sent.
+      if (outbox.hasPending.value && data.value.length) {
+        return data.value
+      }
+      return result.data.map(toItem)
     },
     {
       watch: [householdId],
-      default: () => [],
+      // Starting without a server render (offline shell): the copy saved on this device, if any.
+      default: () => savedSnapshot()?.tasks ?? [],
     },
   )
 
@@ -185,6 +223,28 @@ export function useTasks() {
   }
 
   if (import.meta.client) {
+    // Keep the device copy current (PWA-008): open tasks as shown, with the household timezone once it is known.
+    watch([() => data.value, () => household.value?.timezone], () => {
+      const key = snapshotKey()
+      if (!key || pending.value && !data.value.length) {
+        return
+      }
+      writeOffline(key, {
+        timezone: timezone.value,
+        tasks: data.value,
+      })
+    })
+    // Queued completions were sent: show the server's list (skipped ones come back as they are on the server).
+    onBeforeUnmount(outbox.onFlushed(() => {
+      void refresh()
+    }))
+    // Connection back: reload (queued completions are sent by the outbox plugin; the fetch waits for them).
+    watch(online, (isOnline) => {
+      if (isOnline) {
+        void refresh()
+      }
+    })
+
     useEventListener(document, 'visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         // The other member may have changed things: refresh when the app comes back to the foreground.
@@ -207,6 +267,10 @@ export function useTasks() {
   /** Quick add: a shared one-time task with just a title (features/TASKS.md §5). */
   async function quickAdd(input: QuickAddTaskInput): Promise<boolean> {
     if (!householdId.value) {
+      return false
+    }
+    if (offline.value) {
+      toast(NEEDS_CONNECTION)
       return false
     }
     const tempId = `temp-${crypto.randomUUID()}`
@@ -282,6 +346,17 @@ export function useTasks() {
       replace(task.id, null)
     }
 
+    const op: TaskCompletionOp = {
+      taskId: task.id,
+      expectedDueDate: task.dueDate,
+      queuedAt: new Date().toISOString(),
+    }
+    // Offline, or earlier completions still queued (order matters): queue it.
+    if (offline.value || outbox.hasPending.value) {
+      completeOffline(before, op)
+      return
+    }
+
     let result: CompleteResponse
     try {
       result = await $fetch<CompleteResponse>(API_ROUTES.completeTask(task.id), {
@@ -289,6 +364,13 @@ export function useTasks() {
         body: { expectedDueDate: task.dueDate },
       })
     } catch (err) {
+      const status = (err as { response?: { status?: number } }).response?.status
+      if (status === undefined) {
+        // No response: the connection dropped. Keep the completion and send it later.
+        unreachable.value = true
+        completeOffline(before, op)
+        return
+      }
       const code = apiErrorCode(err)
       replace(task.id, before)
       toast.error(taskErrorMessage(code))
@@ -326,10 +408,34 @@ export function useTasks() {
     })
   }
 
+  /**
+   * A completion made offline (PWA-008): already shown optimistically, queued to be sent later. Undo takes it back
+   * out of the queue while it has not been sent.
+   */
+  function completeOffline(before: TaskListItem, op: TaskCompletionOp) {
+    outbox.queue(op)
+    toast.success(`Completed “${before.title}” · will sync when you’re back online`, {
+      duration: UNDO_TOAST_MS,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          if (outbox.cancel(queued => queued.taskId === op.taskId && queued.queuedAt === op.queuedAt)) {
+            replace(before.id, before)
+          } else {
+            toast('Already synced. Reopen it from the Done tab if needed.')
+          }
+        },
+      },
+    })
+  }
+
   /** Create (no id) or update a task from the form (TASKS-007). New tasks are shared (D15). */
   async function saveTask(id: string | null, columns: TaskFormColumns): Promise<string | null> {
     if (!householdId.value) {
       return null
+    }
+    if (offline.value) {
+      return NEEDS_CONNECTION
     }
     const query = id
       ? supabase.from('tasks').update(columns).eq('id', id)
@@ -351,6 +457,10 @@ export function useTasks() {
 
   /** Done tab: un-tick a completed one-time task to reopen it (removes its latest completion). */
   async function reopen(task: TaskListItem) {
+    if (offline.value) {
+      toast(NEEDS_CONNECTION)
+      return
+    }
     const before = { ...task }
     replaceCompleted(task.id, null)
     replace(task.id, {
@@ -393,6 +503,10 @@ export function useTasks() {
    * task's history) runs when the undo window ends, so Undo loses nothing.
    */
   function deleteTask(task: TaskListItem) {
+    if (offline.value) {
+      toast(NEEDS_CONNECTION)
+      return
+    }
     hiddenIds.value = new Set([...hiddenIds.value, task.id])
     pendingDeletes.set(task.id, setTimeout(() => void deleteNow(task.id), UNDO_TOAST_MS))
     toast(`Deleted “${task.title}”`, {
@@ -427,5 +541,10 @@ export function useTasks() {
     loadCompleted,
     reopen,
     timezone,
+    /** No connection to the server: completions are queued, other changes need the connection. */
+    offline,
+    /** Completions made offline waiting to be sent, and whether they are being sent now. */
+    pendingCompletions: outbox.pendingCount,
+    syncing: outbox.syncing,
   }
 }
