@@ -18,13 +18,16 @@ export const loginSchema = v.object({
   password: v.pipe(v.string(), v.nonEmpty('Enter your password.')),
 })
 
+/** Display name (signup, and changing it from the account sheet — FB-007). */
+export const displayNameSchema = v.pipe(
+  v.string(),
+  v.trim(),
+  v.nonEmpty('Enter your name.'),
+  v.maxLength(DISPLAY_NAME_MAX_LENGTH, `Use at most ${DISPLAY_NAME_MAX_LENGTH} characters.`),
+)
+
 export const signupSchema = v.object({
-  displayName: v.pipe(
-    v.string(),
-    v.trim(),
-    v.nonEmpty('Enter your name.'),
-    v.maxLength(DISPLAY_NAME_MAX_LENGTH, `Use at most ${DISPLAY_NAME_MAX_LENGTH} characters.`),
-  ),
+  displayName: displayNameSchema,
   email,
   password: v.pipe(
     v.string(),

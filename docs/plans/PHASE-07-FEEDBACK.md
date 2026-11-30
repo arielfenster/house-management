@@ -1,6 +1,6 @@
 # Phase 7: Feedback from daily use
 
-Status: Done in code and deployed (2026-11-30) — FB-001…FB-006; real-phone check pending
+Status: In progress — FB-001…FB-006 done and deployed (2026-11-30); FB-007 done; FB-008 open
 
 ## Goal
 Act on the requests written down while using the app (production task list, category "Application", assigned to Big Daddy, created 2026-11-28/29; titles only, no notes).
@@ -19,6 +19,8 @@ Ordered by size (smallest first). Each line quotes the original request.
 - [x] FB-004 — "Delete completed tasks": no Done tab; completing a one-time task deletes it (Undo toast, delete after the window); repeating tasks keep only "Last done", no history list or past completion rows (D40). Migration removes completed one-time tasks and old completion rows; RPCs/route, offline completion (D37) and specs (TASKS, NOTIFICATIONS where it reads completions) follow. Medium.
 - [x] FB-005 — "add option of bulk edit": a "Multi-select / edit" button at the top turns rows into checkboxes; a bar with Complete, Delete, Assign to, Category, Room, Due date and Cancel; one Undo (D41). Medium.
 - [x] FB-006 — "Add reminders in minutes/hours, not just days": optional due time on tasks; with a time, reminders "N hours before" (no minutes); without one, days before at H:00 as today (D42). Schema, form, list labels, Overdue, reminder rules and job cadence. Largest item: design pass before coding.
+- [x] FB-007 — "option to change username" (requested 2026-11-30; done: "Your name" at the top of the account sheet, `AccountNameField` + `useAccount`, `e2e/account.spec.ts`): change your own display name (the name members see on assigned tasks, filters and the Notifications page) from the account sheet. `profiles.display_name` is already self-updatable (RLS + column grant); same rules as signup (trimmed, 1–max length, Hebrew ok). Small.
+- [ ] FB-008 — "option to change household name" (requested 2026-11-30): rename the household from the account sheet; any member may (RLS `households_update`, column grant on `name`); same rules as creating one (trimmed, 1–100). The sheet title, sidebar and invite text follow. Small.
 
 ## Acceptance Criteria
 - [x] Each item done as decided in D38–D42, or explicitly dropped with the reason
