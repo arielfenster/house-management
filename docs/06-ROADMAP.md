@@ -11,6 +11,7 @@ Small vertical slices, each deployed when usable. Checkbox progress lives **only
 | 4 Gift Cards | Household wallet: cards by access type, encrypted codes, show at the till, record spending / update balance, auto-delete at zero, household-shared | PHASE-04 | Gift cards ready at the till |
 | 5 Notifications | Push subscriptions, preferences, hourly reminder job, dedup | PHASE-05 | Reminders before due dates |
 | 6 PWA & Polish | Install polish, empty/loading/error states, a11y, e2e, optional offline | PHASE-06 | Installable app |
+| 7 Feedback | Requests from daily use: wrapped task titles, group by room/category, delete completed, bulk edit, finer reminders, gift cards without expiry | PHASE-07 | Fixes to what bothers us in daily use |
 
 ## Changes from the original roadmap
 - Tasks tables are created in Phase 1 (not 0); Phase 0 proves RLS on `notes` and the household model.
