@@ -133,10 +133,22 @@ User decisions 2026-11-30: the app must **open with no signal** (not only keep w
 - **Tasks (PWA-008):** only completing works offline, queued and sent through the usual completion route with the due date seen (409/404 → skipped: first change wins); a 409 from our own delivered-but-unanswered attempt is recognized from the latest `task_completions` row and counted as done. Completion time is when it reaches the server.
 Alternatives: IndexedDB / Workbox Background Sync (heavier, and Background Sync is Chromium-only); caching rendered pages (would store household data in the SW cache and serve stale pages); an offline-first sync library (rejected in 01-TECH-STACK). Consequences: unsynced changes are lost on log out; offline completions are dated when they sync.
 
+## Phase 7 — Feedback from daily use (requests recorded 2026-11-30; Q18–Q22 answered by you the same day)
+
+### D38 — Gift card rows: the balance always sits on the first line (Q18, FB-002)
+The request was about layout, not sort order: a card without an expiry date (e.g. שילב) shows its balance vertically centred in the row, out of line with the merchant name and with the balance of every other card. Fix: the end column is top-aligned, so the balance is always on the first line, level with the merchant; the expiry line below is simply absent. Sort order unchanged.
+
+### D39 — Task list grouped under section headings, like shopping (Q19, FB-003)
+A "Group by" choice — None / Room / Category — shows the list under small section headings in one bordered box, the same look as shopping sections, so it is clear which group each task is in. Tasks without a room/category go under "No room" / "No category" at the end. Search, filters and the status tabs still apply inside the groups; the choice is kept in the URL like the filters. Default: None.
+
+### D40 — No Done tab: completing a one-time task deletes it; repeating tasks keep only "Last done" (Q20, FB-004)
+Replaces the Done tab (TASKS-009) and the completion history list (TASKS-010). Completing a one-time task deletes it (with the usual Undo toast; the delete runs when the undo window ends, as for Delete). Repeating tasks move to their next due date and keep showing "Last done …" (`tasks.last_completed_at`); past completion rows are not kept or listed. Existing completed one-time tasks and old completion rows are removed by a migration. Consequences: Undo of a repeating completion must still restore the previous due date (needs the latest completion, or the previous values carried by the client); reopening from Done goes away; offline completion (D37) of a one-time task becomes an offline delete.
+
+### D41 — Multi-select / edit mode on the task list (Q21, FB-005)
+A "Multi-select / edit" button at the top of the list (your wording) switches the rows to checkboxes (no completing or opening while selecting); a bar shows "N selected" with Complete, Delete, Assign to, Category, Room and Due date, and Cancel. One change applies to all selected tasks, optimistic, with one Undo toast. Writes stay under RLS.
+
+### D42 — Optional due time on tasks; reminders "N hours before" (Q22, FB-006)
+Tasks get an optional **due time** (household timezone). With a time, the reminder can be set in hours ("3 hours before"); without one, reminders stay "N days before, at H:00" (D33). Minutes are not offered. Needs a schema change (`tasks.due_time`, a reminder offset in hours), form and list labels ("Thu 18:00"), Overdue from the due time when set, and the reminder rules in `shared/reminders.ts`; the hourly job is enough for whole-hour offsets when due times are on the hour, otherwise run it every 15 minutes (design pass first).
+
 ## Still open
-Phase 7 (feedback from daily use, `PHASE-07-FEEDBACK.md`; recorded 2026-11-30 from the production task list — titles only, so the readings below are guesses to confirm):
-- **Q18 (FB-002) — Gift cards without an expiry date:** "push balance to top". Proposed: in the default sort, cards without an expiry date come **first** (they are the ones to spend freely), ordered by balance, largest first; dated cards follow by expiry. Alternatives: a "Balance (highest first)" sort option; or show the balance larger on rows without an expiry.
-- **Q19 (FB-003) — Group the task list:** proposed a "Group by: None / Room / Category" choice in the Filters sheet (default None), remembered in the URL; tasks without a room/category under "No room" / "No category" at the end. Alternative: a toggle in the toolbar, or grouping by assignee too.
-- **Q20 (FB-004) — Delete completed tasks:** deleting one completed task already works (tap it on the Done tab → edit sheet → Delete, with Undo), so the request likely means many at once. Proposed: "Delete all completed" at the bottom of the Done tab (respects search and filters, one Undo toast). Alternative: automatic deletion of completed one-time tasks after N days. Note: deleting removes their history.
-- **Q21 (FB-005) — Bulk edit:** which actions? Proposed: select mode (long-press a row on phones, "Select" button on desktop) with Complete, Delete, Assign to, Category, Room, Due date for the selection; one Undo.
-- **Q22 (FB-006) — Reminders in minutes/hours:** tasks have no time of day today. Options: (a) add an optional due **time** to tasks, then reminders "N minutes/hours before" (schema change, job every 5–15 min); (b) keep date-only tasks and allow "on the day at H:MM" with minute precision; (c) only a repeat ("remind again in 1 hour" / snooze). Needs your choice before design.
+- None.
