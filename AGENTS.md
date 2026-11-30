@@ -29,6 +29,7 @@ Mobile-first, speed first, compact lists, bottom sheets, creatable selects, opti
 3. Verify: relevant tests, typecheck, lint, build (when appropriate), authorization review. Never claim checks passed without running them.
 4. Tick the checkbox in the phase plan only after verification; record significant decisions in `docs/07-DECISIONS.md`.
 5. Summarize and stop before the next task. Commit with the task ID (e.g. `TASKS-004: recurrence logic`).
+6. Every new request (fix or feature) gets a ticket first: the next `FB-NNN` in the current feedback plan (`docs/plans/PHASE-07-FEEDBACK.md`), quoting the request; its commits start with that ID (e.g. `FB-007: change your display name`).
 
 ## Definition of done
 Acceptance criteria met, tests/typecheck/lint pass, authorization considered, docs match the implementation, phase checklist updated.
