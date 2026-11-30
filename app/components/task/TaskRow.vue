@@ -13,7 +13,7 @@ const props = defineProps<{
   /** Display name of the assignee, if any. */
   assigneeName?: string | null
   /** The list is grouped by this (FB-003): its value is in the section heading, so the row leaves it out. */
-  groupedBy?: 'room' | 'category' | null
+  groupedBy?: 'room' | 'category' | 'assignee' | null
   /** Multi-select mode (FB-005): a square checkbox selects the row; tapping anywhere toggles it. */
   selecting?: boolean
   selected?: boolean
@@ -57,7 +57,7 @@ interface MetaItem {
 const meta = computed(() => {
   const items: (MetaItem | null)[] = [
     recurrence.value ? { key: 'recurrence', icon: RepeatIcon, label: 'Repeats', text: recurrence.value } : null,
-    props.assigneeName ? { key: 'assignee', icon: UserRoundIcon, label: 'Assigned to', text: props.assigneeName } : null,
+    props.assigneeName && props.groupedBy !== 'assignee' ? { key: 'assignee', icon: UserRoundIcon, label: 'Assigned to', text: props.assigneeName } : null,
     props.task.categoryName && props.groupedBy !== 'category' ? { key: 'category', icon: TagIcon, label: 'Category', text: props.task.categoryName } : null,
     props.task.roomName && props.groupedBy !== 'room' ? { key: 'room', icon: DoorOpenIcon, label: 'Room', text: props.task.roomName } : null,
   ]

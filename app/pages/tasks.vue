@@ -187,8 +187,13 @@ const narrowed = computed(() => activeFilters.value.length > 0 || facets.value.q
 const visibleTasks = computed(() => filterTasks(tasks.value, status.value, facets.value, today.value))
 
 // Grouped under room/category headings (FB-003, D39); one unnamed group when not grouping.
-const taskGroups = computed(() => groupTasks(visibleTasks.value, groupBy.value))
-const noGroupName = computed(() => (groupBy.value === 'room' ? 'No room' : 'No category'))
+const taskGroups = computed(() => groupTasks(visibleTasks.value, groupBy.value, memberNames.value))
+const NO_GROUP_NAME = {
+  room: 'No room',
+  category: 'No category',
+  assignee: 'Unassigned',
+} as const
+const noGroupName = computed(() => (groupBy.value === 'none' ? '' : NO_GROUP_NAME[groupBy.value]))
 
 const loading = computed(() => pending.value && !tasks.value.length)
 

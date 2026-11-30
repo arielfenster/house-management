@@ -133,6 +133,7 @@ test('group by room: section headings like the shopping list, remembered after r
     await sheet.getByRole('button', { name: /^Room/ }).click()
     await sheet.getByLabel('Search or add room').fill('Balcony')
     await sheet.getByLabel('Search or add room').press('Enter')
+    await sheet.getByLabel('Assigned to').selectOption({ label: user.displayName })
     await sheet.getByRole('button', { name: 'Add task' }).click()
     await expect(sheet).toBeHidden()
     await page.getByLabel('Quick add a task').fill('Descale the kettle')
@@ -153,9 +154,20 @@ test('group by room: section headings like the shopping list, remembered after r
     await expect(balcony.getByRole('listitem')).not.toContainText('Room:')
     await expect(page.getByRole('list', { name: 'No room' }).getByRole('listitem')).toContainText('Descale the kettle')
 
-    // Remembered on this device; back to one list with None.
+    // Remembered on this device.
     await page.reload()
     await expect(groups.getByRole('heading')).toHaveText([/^Balcony\s*1$/, /^No room\s*1$/])
+
+    // By assignee: my task under my name (the row leaves my name out), "Unassigned" last.
+    await page.getByRole('button', { name: 'Filters', exact: true }).click()
+    await filters.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Assignee' }).click()
+    await page.keyboard.press('Escape')
+    await expect(groups.getByRole('heading')).toHaveText([new RegExp(`^${user.displayName}\\s*1$`), /^Unassigned\s*1$/])
+    const mine = page.getByRole('list', { name: user.displayName })
+    await expect(mine.getByRole('listitem')).toContainText('Water plants')
+    await expect(mine.getByRole('listitem')).not.toContainText('Assigned to:')
+
+    // Back to one list with None.
     await page.getByRole('button', { name: 'Filters', exact: true }).click()
     await filters.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'None' }).click()
     await page.keyboard.press('Escape')

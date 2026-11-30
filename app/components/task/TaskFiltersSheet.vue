@@ -33,6 +33,10 @@ const GROUP_OPTIONS: { value: TaskGroupBy, label: string }[] = [
     value: 'category',
     label: 'Category',
   },
+  {
+    value: 'assignee',
+    label: 'Assignee',
+  },
 ]
 
 function selected(section: FilterSection, value: string | null): boolean {

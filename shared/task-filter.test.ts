@@ -107,12 +107,13 @@ describe('countByStatus', () => {
 })
 
 describe('groupTasks', () => {
-  const t = (title: string, roomName: string | null, categoryName: string | null) => ({
+  const t = (title: string, roomName: string | null, categoryName: string | null, assignedTo: string | null = null) => ({
     title,
     roomId: roomName ? `room-${roomName}` : null,
     roomName,
     categoryId: categoryName ? `cat-${categoryName}` : null,
     categoryName,
+    assignedTo,
   })
   const tasks = [
     t('Water plants', 'Balcony', 'Garden'),
@@ -142,13 +143,29 @@ describe('groupTasks', () => {
     expect(groups[2]!.tasks.map(x => x.title)).toEqual(['Fix bathroom faucet', 'Clean AC filters'])
   })
 
+  it('groups by assignee with member names, "Unassigned" last', () => {
+    const people = [
+      t('Water plants', null, null, 'u-noa'),
+      t('Fix bathroom faucet', null, null, null),
+      t('Clean AC filters', null, null, 'u-ariel'),
+      t('Feed the fish', null, null, 'u-noa'),
+      t('Old task', null, null, 'u-gone'),
+    ]
+    const names = new Map([['u-noa', 'Noa'], ['u-ariel', 'Ariel']])
+    const groups = groupTasks(people, 'assignee', names)
+    expect(groups.map(g => g.name)).toEqual(['Ariel', 'Former member', 'Noa', null])
+    expect(groups.find(g => g.name === 'Noa')!.tasks.map(x => x.title)).toEqual(['Water plants', 'Feed the fish'])
+    expect(groups.at(-1)!.tasks.map(x => x.title)).toEqual(['Fix bathroom faucet'])
+  })
+
   it('returns no groups for no tasks', () => {
     expect(groupTasks([], 'room')).toEqual([])
   })
 
   it('recognizes valid group-by values only', () => {
     expect(isTaskGroupBy('room')).toBe(true)
-    expect(isTaskGroupBy('assignee')).toBe(false)
+    expect(isTaskGroupBy('assignee')).toBe(true)
+    expect(isTaskGroupBy('kind')).toBe(false)
     expect(isTaskGroupBy(undefined)).toBe(false)
   })
 })

@@ -105,11 +105,12 @@ export function countByStatus(
 }
 
 /**
- * Grouping (FB-003, D39): the list can be shown under section headings by room or category, like the shopping list.
- * Groups are ordered by name (locale-aware, Hebrew too) with the "No room" / "No category" group last; tasks keep
+ * Grouping (FB-003, D39): the list can be shown under section headings by room, category or assignee, like the
+ * shopping list. Groups are ordered by name (locale-aware, Hebrew too) with the "No room" / "No category" /
+ * "Unassigned" group last; tasks keep
  * their order (the list's sort) inside each group. Only groups that have tasks are returned.
  */
-export const TASK_GROUP_BY = ['none', 'room', 'category'] as const
+export const TASK_GROUP_BY = ['none', 'room', 'category', 'assignee'] as const
 export type TaskGroupBy = (typeof TASK_GROUP_BY)[number]
 
 export function isTaskGroupBy(value: unknown): value is TaskGroupBy {
@@ -121,6 +122,7 @@ export interface GroupableTask {
   roomName: string | null
   categoryId: string | null
   categoryName: string | null
+  assignedTo: string | null
 }
 
 export interface TaskGroup<T> {
@@ -131,7 +133,15 @@ export interface TaskGroup<T> {
   tasks: T[]
 }
 
-export function groupTasks<T extends GroupableTask>(tasks: readonly T[], by: TaskGroupBy): TaskGroup<T>[] {
+/**
+ * `memberNames` names the assignee groups (by member id); an id it does not know (should not happen: leaving members
+ * are unassigned) is shown as "Former member".
+ */
+export function groupTasks<T extends GroupableTask>(
+  tasks: readonly T[],
+  by: TaskGroupBy,
+  memberNames: ReadonlyMap<string, string> = new Map(),
+): TaskGroup<T>[] {
   if (by === 'none') {
     return [{
       key: 'all',
@@ -141,8 +151,12 @@ export function groupTasks<T extends GroupableTask>(tasks: readonly T[], by: Tas
   }
   const groups = new Map<string, TaskGroup<T>>()
   for (const task of tasks) {
-    const id = by === 'room' ? task.roomId : task.categoryId
-    const name = by === 'room' ? task.roomName : task.categoryName
+    const id = by === 'room' ? task.roomId : by === 'category' ? task.categoryId : task.assignedTo
+    const name = by === 'room'
+      ? task.roomName
+      : by === 'category'
+        ? task.categoryName
+        : (task.assignedTo ? memberNames.get(task.assignedTo) ?? 'Former member' : null)
     const key = id ?? ''
     const group = groups.get(key)
     if (group) {
