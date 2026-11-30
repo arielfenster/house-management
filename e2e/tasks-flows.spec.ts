@@ -4,7 +4,7 @@ import { deleteUser, newUser } from './support/users'
 
 // TASKS-011: the main task workflows end to end, on the phone and desktop projects:
 // repeating task completion (next due date + history), inline categories/rooms with filters and search,
-// the Done tab, and a phone layout check.
+// grouping by room (FB-003), the Done tab, and a phone layout check.
 
 function taskList(page: Page) {
   return page.getByRole('list', { name: 'Tasks' })
@@ -119,6 +119,48 @@ test('custom category and room inline, then filter, search and rename', async ({
     await page.keyboard.press('Escape')
     await expect(edit).toBeHidden()
     await expect(row(page, 'Prune the lemon tree')).toContainText('Category:Garden & yard')
+  } finally {
+    await deleteUser(user.email)
+  }
+})
+
+test('group by room: section headings like the shopping list, remembered after reload', async ({ page }, testInfo) => {
+  const user = newUser(`group-${testInfo.project.name}`)
+  try {
+    await signUpWithHousehold(page, user)
+
+    const sheet = await openNewTaskForm(page, 'Water plants')
+    await sheet.getByRole('button', { name: /^Room/ }).click()
+    await sheet.getByLabel('Search or add room').fill('Balcony')
+    await sheet.getByLabel('Search or add room').press('Enter')
+    await sheet.getByRole('button', { name: 'Add task' }).click()
+    await expect(sheet).toBeHidden()
+    await page.getByLabel('Quick add a task').fill('Descale the kettle')
+    await page.getByLabel('Quick add a task').press('Enter')
+    await expect(row(page, 'Descale the kettle')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Filters', exact: true }).click()
+    const filters = page.getByRole('dialog', { name: 'Filters' })
+    await filters.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Room' }).click()
+    await page.keyboard.press('Escape')
+
+    // Headings in name order, "No room" last; the row leaves out the room its heading shows.
+    const groups = page.getByTestId('task-groups')
+    await expect(groups.getByRole('heading')).toHaveText([/^Balcony\s*1$/, /^No room\s*1$/])
+    const balcony = page.getByRole('list', { name: 'Balcony' })
+    await expect(balcony.getByRole('listitem')).toHaveCount(1)
+    await expect(balcony.getByRole('listitem')).toContainText('Water plants')
+    await expect(balcony.getByRole('listitem')).not.toContainText('Room:')
+    await expect(page.getByRole('list', { name: 'No room' }).getByRole('listitem')).toContainText('Descale the kettle')
+
+    // Remembered on this device; back to one list with None.
+    await page.reload()
+    await expect(groups.getByRole('heading')).toHaveText([/^Balcony\s*1$/, /^No room\s*1$/])
+    await page.getByRole('button', { name: 'Filters', exact: true }).click()
+    await filters.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'None' }).click()
+    await page.keyboard.press('Escape')
+    await expect(groups).toBeHidden()
+    await expect(taskList(page).getByRole('listitem')).toHaveCount(2)
   } finally {
     await deleteUser(user.email)
   }

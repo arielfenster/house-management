@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CloudOffIcon, ListChecksIcon, PlusIcon, RefreshCwIcon } from '@lucide/vue'
 import type { TaskListItem } from '~/composables/use-tasks'
-import { countByStatus, filterTasks, matchesFacets } from '#shared/task-filter'
+import { countByStatus, filterTasks, groupTasks, matchesFacets } from '#shared/task-filter'
 import { doneLabel } from '#shared/task-list'
 
 // Tasks: "New task" (full form; header on desktop, floating button on phones), quick add, search + Filters sheet + status tabs (TASKS-009),
@@ -50,7 +50,7 @@ const syncStatus = computed((): string | null => {
 const { data: members } = useHouseholdMembers()
 const { values: categories } = useTaskList('task_categories')
 const { values: rooms } = useTaskList('rooms')
-const { status, facets, filtersOpen, clearFacets, clearAll } = useTaskFilters()
+const { status, facets, filtersOpen, groupBy, clearFacets, clearAll } = useTaskFilters()
 const { sections: filterSections, activeFilters, setFilter } = useTaskFilterSections(rooms, categories, members)
 
 /** Quick add text; "New task" carries it into the full form. */
@@ -68,6 +68,10 @@ const visibleTasks = computed(() => {
   }
   return filterTasks(tasks.value, status.value, facets.value, today.value)
 })
+
+// Grouped under room/category headings (FB-003, D39); one unnamed group when not grouping.
+const taskGroups = computed(() => groupTasks(visibleTasks.value, groupBy.value))
+const noGroupName = computed(() => (groupBy.value === 'room' ? 'No room' : 'No category'))
 
 // The Done tab loads completed tasks the first time it is shown.
 watch(status, (value) => {
@@ -199,7 +203,7 @@ async function onListsChanged() {
     </EmptyState>
 
     <!-- One bordered box with dividers between rows (docs/05: separators, not cards). -->
-    <ul v-else :aria-label="showingCompleted ? 'Completed tasks' : 'Tasks'" class="overflow-hidden rounded-lg border border-foreground/20 bg-card shadow-xs">
+    <ul v-else-if="groupBy === 'none'" :aria-label="showingCompleted ? 'Completed tasks' : 'Tasks'" class="overflow-hidden rounded-lg border border-foreground/20 bg-card shadow-xs">
       <TaskRow
         v-for="task in visibleTasks"
         :key="task.id"
@@ -212,6 +216,38 @@ async function onListsChanged() {
         @open="openTask(task)"
       />
     </ul>
+
+    <!-- Grouped (FB-003): the same box, with a small heading per room/category like the shopping sections. -->
+    <div v-else class="overflow-hidden rounded-lg border border-foreground/20 bg-card shadow-xs" data-testid="task-groups">
+      <section
+        v-for="group in taskGroups"
+        :key="group.key"
+        :aria-labelledby="`task-group-${group.key || 'none'}`"
+        class="border-b border-foreground/10 last:border-b-0"
+      >
+        <h2
+          :id="`task-group-${group.key || 'none'}`"
+          class="flex items-baseline gap-2 border-b border-foreground/10 bg-muted/50 px-4 pt-3 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+        >
+          <span class="min-w-0 truncate" dir="auto">{{ group.name ?? noGroupName }}</span>
+          <span class="font-normal tabular-nums">{{ group.tasks.length }}</span>
+        </h2>
+        <ul :aria-label="group.name ?? noGroupName">
+          <TaskRow
+            v-for="task in group.tasks"
+            :key="task.id"
+            :task="task"
+            :today="today"
+            :grouped-by="groupBy"
+            :assignee-name="task.assignedTo ? memberNames.get(task.assignedTo) : null"
+            :done-text="task.completedAt ? doneLabel(task.completedAt, timezone, today) : null"
+            @complete="complete(task)"
+            @reopen="reopen(task)"
+            @open="openTask(task)"
+          />
+        </ul>
+      </section>
+    </div>
 
     <TaskFormSheet
       v-model:open="sheetOpen"

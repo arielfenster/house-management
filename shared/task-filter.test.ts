@@ -5,6 +5,8 @@ import {
   activeFacetCount,
   countByStatus,
   filterTasks,
+  groupTasks,
+  isTaskGroupBy,
   matchesQuery,
   type FilterableTask,
   type TaskFacets,
@@ -101,5 +103,52 @@ describe('countByStatus', () => {
     expect(countByStatus(TASKS, EMPTY_FACETS, TODAY)).toEqual({ all: 6, upcoming: 3, overdue: 1 })
     expect(countByStatus(TASKS, facets({ categoryId: MAINTENANCE }), TODAY)).toEqual({ all: 3, upcoming: 1, overdue: 1 })
     expect(countByStatus(TASKS, facets({ query: 'kettle' }), TODAY)).toEqual({ all: 1, upcoming: 1, overdue: 0 })
+  })
+})
+
+describe('groupTasks', () => {
+  const t = (title: string, roomName: string | null, categoryName: string | null) => ({
+    title,
+    roomId: roomName ? `room-${roomName}` : null,
+    roomName,
+    categoryId: categoryName ? `cat-${categoryName}` : null,
+    categoryName,
+  })
+  const tasks = [
+    t('Water plants', 'Balcony', 'Garden'),
+    t('Fix bathroom faucet', null, 'Maintenance'),
+    t('Clean AC filters', 'Living room', 'Maintenance'),
+    t('Prepare balcony for winter', 'Balcony', null),
+    t('לנקות את המקרר', 'מטבח', 'Cleaning'),
+  ]
+
+  it('keeps one group in list order when not grouping', () => {
+    const groups = groupTasks(tasks, 'none')
+    expect(groups).toHaveLength(1)
+    expect(groups[0]!.tasks.map(x => x.title)).toEqual(tasks.map(x => x.title))
+  })
+
+  it('groups by room, ordered by name, with "No room" last and list order kept inside', () => {
+    const groups = groupTasks(tasks, 'room')
+    expect(groups.map(g => g.name)).toEqual(['Balcony', 'Living room', 'מטבח', null])
+    expect(groups[0]!.tasks.map(x => x.title)).toEqual(['Water plants', 'Prepare balcony for winter'])
+    expect(groups.at(-1)!.key).toBe('')
+    expect(groups.at(-1)!.tasks.map(x => x.title)).toEqual(['Fix bathroom faucet'])
+  })
+
+  it('groups by category', () => {
+    const groups = groupTasks(tasks, 'category')
+    expect(groups.map(g => g.name)).toEqual(['Cleaning', 'Garden', 'Maintenance', null])
+    expect(groups[2]!.tasks.map(x => x.title)).toEqual(['Fix bathroom faucet', 'Clean AC filters'])
+  })
+
+  it('returns no groups for no tasks', () => {
+    expect(groupTasks([], 'room')).toEqual([])
+  })
+
+  it('recognizes valid group-by values only', () => {
+    expect(isTaskGroupBy('room')).toBe(true)
+    expect(isTaskGroupBy('assignee')).toBe(false)
+    expect(isTaskGroupBy(undefined)).toBe(false)
   })
 })

@@ -102,3 +102,62 @@ export function countByStatus(
     overdue: visible.filter(task => matchesStatus(task, 'overdue', today)).length,
   }
 }
+
+/**
+ * Grouping (FB-003, D39): the list can be shown under section headings by room or category, like the shopping list.
+ * Groups are ordered by name (locale-aware, Hebrew too) with the "No room" / "No category" group last; tasks keep
+ * their order (the list's sort) inside each group. Only groups that have tasks are returned.
+ */
+export const TASK_GROUP_BY = ['none', 'room', 'category'] as const
+export type TaskGroupBy = (typeof TASK_GROUP_BY)[number]
+
+export function isTaskGroupBy(value: unknown): value is TaskGroupBy {
+  return typeof value === 'string' && (TASK_GROUP_BY as readonly string[]).includes(value)
+}
+
+export interface GroupableTask {
+  roomId: string | null
+  roomName: string | null
+  categoryId: string | null
+  categoryName: string | null
+}
+
+export interface TaskGroup<T> {
+  /** The room/category id; '' for tasks without one; 'all' when not grouping. */
+  key: string
+  /** Heading text; null for the tasks without a room/category (and when not grouping). */
+  name: string | null
+  tasks: T[]
+}
+
+export function groupTasks<T extends GroupableTask>(tasks: readonly T[], by: TaskGroupBy): TaskGroup<T>[] {
+  if (by === 'none') {
+    return [{
+      key: 'all',
+      name: null,
+      tasks: [...tasks],
+    }]
+  }
+  const groups = new Map<string, TaskGroup<T>>()
+  for (const task of tasks) {
+    const id = by === 'room' ? task.roomId : task.categoryId
+    const name = by === 'room' ? task.roomName : task.categoryName
+    const key = id ?? ''
+    const group = groups.get(key)
+    if (group) {
+      group.tasks.push(task)
+    } else {
+      groups.set(key, {
+        key,
+        name: id ? name : null,
+        tasks: [task],
+      })
+    }
+  }
+  return [...groups.values()].sort((a, b) => {
+    if (a.name === null || b.name === null) {
+      return a.name === null ? (b.name === null ? 0 : 1) : -1
+    }
+    return a.name.localeCompare(b.name)
+  })
+}

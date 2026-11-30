@@ -13,6 +13,8 @@ const props = defineProps<{
   assigneeName?: string | null
   /** Completed tasks (Done tab): "Done Nov 27", shown instead of the due label. */
   doneText?: string | null
+  /** The list is grouped by this (FB-003): its value is in the section heading, so the row leaves it out. */
+  groupedBy?: 'room' | 'category' | null
 }>()
 
 const emit = defineEmits<{
@@ -43,8 +45,8 @@ const meta = computed(() => {
   const items: (MetaItem | null)[] = [
     recurrence.value ? { key: 'recurrence', icon: RepeatIcon, label: 'Repeats', text: recurrence.value } : null,
     props.assigneeName ? { key: 'assignee', icon: UserRoundIcon, label: 'Assigned to', text: props.assigneeName } : null,
-    props.task.categoryName ? { key: 'category', icon: TagIcon, label: 'Category', text: props.task.categoryName } : null,
-    props.task.roomName ? { key: 'room', icon: DoorOpenIcon, label: 'Room', text: props.task.roomName } : null,
+    props.task.categoryName && props.groupedBy !== 'category' ? { key: 'category', icon: TagIcon, label: 'Category', text: props.task.categoryName } : null,
+    props.task.roomName && props.groupedBy !== 'room' ? { key: 'room', icon: DoorOpenIcon, label: 'Room', text: props.task.roomName } : null,
   ]
   return items.filter(item => item !== null)
 }) as unknown as MetaItem[];
