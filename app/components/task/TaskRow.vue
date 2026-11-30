@@ -110,7 +110,8 @@ function onCheck() {
       @click="emit('open')"
     >
       <span class="min-w-0 flex-1 py-2">
-        <span class="block truncate text-start text-sm" dir="auto" :class="{ 'text-muted-foreground line-through': checked }">
+        <!-- Long titles wrap (up to 3 lines, then …) instead of being cut to one line (FB-001). -->
+        <span class="line-clamp-3 text-start text-sm break-words" dir="auto" :class="{ 'text-muted-foreground line-through': checked }">
           {{ props.task.title }}
         </span>
         <!-- Wraps to a second line on narrow screens rather than cutting values off. -->

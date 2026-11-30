@@ -136,7 +136,7 @@ Alternatives: IndexedDB / Workbox Background Sync (heavier, and Background Sync 
 ## Phase 7 — Feedback from daily use (requests recorded 2026-11-30; Q18–Q22 answered by you the same day)
 
 ### D38 — Gift card rows: the balance always sits on the first line (Q18, FB-002)
-The request was about layout, not sort order: a card without an expiry date (e.g. שילב) shows its balance vertically centred in the row, out of line with the merchant name and with the balance of every other card. Fix: the end column is top-aligned, so the balance is always on the first line, level with the merchant; the expiry line below is simply absent. Sort order unchanged.
+The request was about layout, not sort order: a card without an expiry date (e.g. שילב) shows its balance vertically centred in the row, out of line with the merchant name and with the balance of every other card. Fix: the end column is top-aligned, so the balance is always on the first line, level with the merchant; the expiry line below is simply absent. Also by your choice ("for now"): merchant and name/type are right-aligned next to the balance for every card, Hebrew or English, with a wider gap (24 px) before the balance. Sort order unchanged.
 
 ### D39 — Task list grouped under section headings, like shopping (Q19, FB-003)
 A "Group by" choice — None / Room / Category — shows the list under small section headings in one bordered box, the same look as shopping sections, so it is clear which group each task is in. Tasks without a room/category go under "No room" / "No category" at the end. Search, filters and the status tabs still apply inside the groups; the choice is kept in the URL like the filters. Default: None.

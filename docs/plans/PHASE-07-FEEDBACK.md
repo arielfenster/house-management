@@ -1,6 +1,6 @@
 # Phase 7: Feedback from daily use
 
-Status: Not Started — scope decided (D38–D42, 2026-11-30)
+Status: In Progress — FB-001, FB-002 done (2026-11-30); scope decided (D38–D42)
 
 ## Goal
 Act on the requests written down while using the app (production task list, category "Application", assigned to Big Daddy, created 2026-11-28/29; titles only, no notes).
@@ -13,8 +13,8 @@ Readable long task titles, gift card rows aligned, a grouped task view, complete
 
 ## Implementation
 Ordered by size (smallest first). Each line quotes the original request.
-- [ ] FB-001 — "in tasks page - use text wrap for long texts": task titles wrap (up to 3 lines, then clamp) instead of truncating to one line (`TaskRow`; today `truncate`). Keep the 44 px target and the phone-layout e2e (no sideways scroll, Hebrew). Spec: features/TASKS.md §6. Small, no questions.
-- [ ] FB-002 — "Gift cards without expiration - push balance to top": a layout bug, not sorting (D38). Without an expiry date the balance is centred vertically and out of line with the other rows (seen on the שילב card); top-align the end column of `GiftCardRow` so the balance is always on the first line. Small.
+- [x] FB-001 — "in tasks page - use text wrap for long texts": task titles wrap (up to 3 lines, then clamp) instead of truncating to one line (`TaskRow`; today `truncate`). Keep the 44 px target and the phone-layout e2e (no sideways scroll, Hebrew). Spec: features/TASKS.md §6. Small, no questions.
+- [x] FB-002 — "Gift cards without expiration - push balance to top": a layout bug, not sorting (D38). Without an expiry date the balance is centred vertically and out of line with the other rows (seen on the שילב card); top-align the end column of `GiftCardRow` so the balance is always on the first line. Small.
 - [ ] FB-003 — "Show tasks according to group/room/categody": Group by None / Room / Category with section headings like the shopping list (D39); combined with search, filters and tabs; in the URL. Grouping helper in `shared/task-filter.ts` + tests; e2e.
 - [ ] FB-004 — "Delete completed tasks": no Done tab; completing a one-time task deletes it (Undo toast, delete after the window); repeating tasks keep only "Last done", no history list or past completion rows (D40). Migration removes completed one-time tasks and old completion rows; RPCs/route, offline completion (D37) and specs (TASKS, NOTIFICATIONS where it reads completions) follow. Medium.
 - [ ] FB-005 — "add option of bulk edit": a "Multi-select / edit" button at the top turns rows into checkboxes; a bar with Complete, Delete, Assign to, Category, Room, Due date and Cancel; one Undo (D41). Medium.

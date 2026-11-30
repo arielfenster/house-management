@@ -3,7 +3,7 @@
 **Speed is the top requirement**: common actions in ≤ 2 taps, no navigation thinking, optimistic updates.
 
 ## Hebrew content (D17)
-The UI is English/LTR only. User-entered text may be Hebrew: use `dir="auto"` on inputs, textareas and elements rendering user content; use a font stack with Hebrew glyphs; keep list rows tolerant of mixed-direction text (truncate with `text-start`, avoid fixed-direction icon placement inside text).
+The UI is English/LTR only. User-entered text may be Hebrew: use `dir="auto"` on inputs, textareas and elements rendering user content; use a font stack with Hebrew glyphs; keep list rows tolerant of mixed-direction text (truncate with `text-start`, avoid fixed-direction icon placement inside text). Exceptions: task titles wrap up to 3 lines (FB-001); gift card rows are right-aligned next to the balance (D38).
 Implementation (FOUNDATION-016): `FormField` defaults to `dir="auto"` (pass `dir="ltr"` for always-Latin values such as invite codes/links); new shared text components (textarea, list rows) must do the same. Font: system UI stack in `app/assets/css/tailwind.css` (`--font-sans`, no web font) with Hebrew fallbacks. Hebrew/mixed coverage: `e2e/hebrew.spec.ts`.
 
 ## Layout & navigation
