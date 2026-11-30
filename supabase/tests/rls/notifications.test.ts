@@ -68,18 +68,23 @@ describe('push_subscriptions', () => {
 describe('reminder_log', () => {
   it('clients cannot read or write it (test 9)', async () => {
     const taskId = await createTask(w.a1, w.householdA, { kind: 'recurring', recurrence_unit: 'week', recurrence_interval: 1, due_date: isoDate(3) })
-    const { error: adminError } = await adminClient().from('reminder_log').insert({ task_id: taskId, user_id: w.a1.id, due_date: isoDate(3), status: 'sent' })
+    const { error: adminError } = await adminClient().from('reminder_log').insert({ task_id: taskId, user_id: w.a1.id, due_date: isoDate(3), remind_on: isoDate(3), status: 'sent' })
     expect(adminError).toBeNull()
     expect((await w.a1.client.from('reminder_log').select('task_id')).error?.code).toBe('42501')
-    expect((await w.a1.client.from('reminder_log').insert({ task_id: taskId, user_id: w.a1.id, due_date: isoDate(4) })).error?.code).toBe('42501')
+    expect((await w.a1.client.from('reminder_log').insert({ task_id: taskId, user_id: w.a1.id, due_date: isoDate(4), remind_on: isoDate(4) })).error?.code).toBe('42501')
     expect((await anonClient().from('reminder_log').select('task_id')).error).not.toBeNull()
   })
 
-  it('the primary key allows one row per task, user and due date', async () => {
+  it('the primary key allows one row per task, user, due date, kind and day', async () => {
     const taskId = await createTask(w.a1, w.householdA, { kind: 'recurring', recurrence_unit: 'week', recurrence_interval: 1, due_date: isoDate(5) })
-    const row = { task_id: taskId, user_id: w.a2.id, due_date: isoDate(5) }
+    const row = { task_id: taskId, user_id: w.a2.id, due_date: isoDate(5), remind_on: isoDate(5) }
     expect((await adminClient().from('reminder_log').insert(row)).error).toBeNull()
     expect((await adminClient().from('reminder_log').insert(row)).error?.code).toBe('23505')
-    expect((await adminClient().from('reminder_log').insert({ ...row, due_date: isoDate(12) })).error).toBeNull()
+    expect((await adminClient().from('reminder_log').insert({ ...row, due_date: isoDate(12), remind_on: isoDate(12) })).error).toBeNull()
+    // Overdue reminders (D43): one per day for the same occurrence.
+    const overdue = { ...row, kind: 'overdue', remind_on: isoDate(6) }
+    expect((await adminClient().from('reminder_log').insert(overdue)).error).toBeNull()
+    expect((await adminClient().from('reminder_log').insert({ ...overdue, remind_on: isoDate(7) })).error).toBeNull()
+    expect((await adminClient().from('reminder_log').insert(overdue)).error?.code).toBe('23505')
   })
 })

@@ -96,6 +96,8 @@ export interface ReminderMember {
   reminderDaysBefore: number
   reminderHour: number
   notificationsEnabled: boolean
+  /** Daily reminders while a task is overdue (D43); default on. */
+  overdueRemindersEnabled?: boolean
 }
 
 /** Who gets reminded about this task (members of its household, notifications on). Only tasks with a date. */
@@ -249,3 +251,98 @@ export function upcomingReminders(tasks: readonly ReminderTask[], me: ReminderMe
       || a.title.localeCompare(b.title))
     .slice(0, limit)
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Overdue reminders (D43): while an open task is past due, each recipient (same rule as above, with overdue reminders
+// on) is reminded once per local day at their reminder hour until it is completed. A task with a due time also gets
+// one on the due date itself, an hour after that time (none if that would fall after midnight: the next morning's
+// covers it). No catch-up for days the job missed. The job's reminder_log (kind 'overdue', one row per day) decides
+// whether today's was already sent.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Minutes after the due time before the same-day overdue reminder. */
+export const OVERDUE_AFTER_DUE_TIME_MINUTES = 60
+
+/** Whether this member's overdue reminder for the task is due now (on `today`). */
+export function isOverdueReminderDue(
+  task: ReminderTask & { dueDate: string },
+  member: ReminderMember,
+  today: string,
+  hour: number,
+  minute = 0,
+): boolean {
+  const now = hour * 60 + minute
+  if (today > task.dueDate) {
+    return now >= member.reminderHour * 60
+  }
+  if (today < task.dueDate) {
+    return false
+  }
+  const dueMinutes = task.dueTime ? timeToMinutes(task.dueTime) : null
+  if (dueMinutes === null) {
+    return false
+  }
+  const at = dueMinutes + OVERDUE_AFTER_DUE_TIME_MINUTES
+  return at < MINUTES_PER_DAY && now >= at
+}
+
+export interface DueOverdueReminder {
+  taskId: string
+  userId: string
+  dueDate: string
+  title: string
+  /** 0 = due earlier today. */
+  daysOverdue: number
+  dueTime: string | null
+  /** The local day this reminder is for (one per day). */
+  remindOn: string
+}
+
+/** Every (task, user) overdue reminder due at `today`/`hour`/`minute` for one household. */
+export function dueOverdueReminders(
+  tasks: readonly ReminderTask[],
+  members: readonly ReminderMember[],
+  today: string,
+  hour: number,
+  minute = 0,
+): DueOverdueReminder[] {
+  const result: DueOverdueReminder[] = []
+  for (const task of tasks) {
+    const dueDate = task.dueDate
+    if (!dueDate || dueDate > today) {
+      continue
+    }
+    for (const member of reminderRecipients(task, members)) {
+      if (member.overdueRemindersEnabled === false || !isOverdueReminderDue({ ...task, dueDate }, member, today, hour, minute)) {
+        continue
+      }
+      result.push({
+        taskId: task.id,
+        userId: member.userId,
+        dueDate,
+        title: task.title,
+        daysOverdue: daysBetween(dueDate, today),
+        dueTime: normalizeTime(task.dueTime ?? null),
+        remindOn: today,
+      })
+    }
+  }
+  return result
+}
+
+/** Overdue notification text: "Overdue: Water plants" / "Was due today at 09:00", "Was due yesterday", "N days overdue". */
+export function overdueMessage(title: string, daysOverdue: number, dueTime: string | null = null): { title: string, body: string } {
+  let body: string
+  if (daysOverdue <= 0) {
+    body = dueTime ? `Was due today at ${dueTime}` : 'Was due today'
+  } else if (daysOverdue === 1) {
+    body = 'Was due yesterday'
+  } else {
+    body = `${daysOverdue} days overdue`
+  }
+  return {
+    title: `Overdue: ${title}`,
+    body,
+  }
+}
+

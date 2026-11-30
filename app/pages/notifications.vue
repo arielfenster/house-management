@@ -194,6 +194,20 @@ function taskPath(taskId: string): string {
               <span class="block text-xs text-muted-foreground">On every device where notifications are on. Turn off to pause all reminders.</span>
             </span>
           </label>
+          <!-- D43: daily reminders while a task is overdue, until it is completed. -->
+          <label class="flex items-start gap-3 text-sm" :class="{ 'opacity-60': !settings.notificationsEnabled }">
+            <input
+              type="checkbox"
+              class="mt-0.5 size-4 shrink-0 accent-primary"
+              :checked="settings.overdueRemindersEnabled"
+              :disabled="!settings.notificationsEnabled"
+              @change="saveSetting({ overdueRemindersEnabled: ($event.target as HTMLInputElement).checked })"
+            >
+            <span>
+              <span class="block font-medium">Remind me every day while a task is overdue</span>
+              <span class="block text-xs text-muted-foreground">At the hour below until it is done. A task with a due time also gets one an hour after that time.</span>
+            </span>
+          </label>
           <div class="grid grid-cols-[1fr_7rem] gap-2">
             <FormSelect id="reminder-days" v-model="daysModel" label="Remind me" :options="dayOptions" />
             <FormSelect id="reminder-hour" v-model="hourModel" label="At" :options="hourOptions" />

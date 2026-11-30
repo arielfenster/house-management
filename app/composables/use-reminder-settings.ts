@@ -3,6 +3,8 @@ export interface ReminderSettings {
   reminderDaysBefore: number
   reminderHour: number
   notificationsEnabled: boolean
+  /** Daily reminders while a task is overdue (D43). */
+  overdueRemindersEnabled: boolean
 }
 
 /** Reads and saves the user's reminder defaults (own profile row; RLS: self). Saves are optimistic. */
@@ -19,7 +21,7 @@ export function useReminderSettings() {
       }
       const { data: row, error: queryError } = await supabase
         .from('profiles')
-        .select('reminder_days_before, reminder_hour, notifications_enabled')
+        .select('reminder_days_before, reminder_hour, notifications_enabled, overdue_reminders_enabled')
         .eq('id', userId.value)
         .single()
       if (queryError) {
@@ -29,6 +31,7 @@ export function useReminderSettings() {
         reminderDaysBefore: row.reminder_days_before,
         reminderHour: row.reminder_hour,
         notificationsEnabled: row.notifications_enabled,
+        overdueRemindersEnabled: row.overdue_reminders_enabled,
       }
     },
     { watch: [userId] },
@@ -49,6 +52,7 @@ export function useReminderSettings() {
         reminder_days_before: next.reminderDaysBefore,
         reminder_hour: next.reminderHour,
         notifications_enabled: next.notificationsEnabled,
+        overdue_reminders_enabled: next.overdueRemindersEnabled,
       })
       .eq('id', userId.value)
     if (updateError) {

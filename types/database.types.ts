@@ -127,14 +127,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "display_name": string,"id": string,"notifications_enabled": boolean,"reminder_days_before": number,"reminder_hour": number
+                    "display_name": string,"id": string,"notifications_enabled": boolean,"overdue_reminders_enabled": boolean,"reminder_days_before": number,"reminder_hour": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "display_name": string,"id": string,"notifications_enabled"?: boolean,"reminder_days_before"?: number,"reminder_hour"?: number
+                    "display_name": string,"id": string,"notifications_enabled"?: boolean,"overdue_reminders_enabled"?: boolean,"reminder_days_before"?: number,"reminder_hour"?: number
                   }
                   Update: {
-                    "display_name"?: string,"id"?: string,"notifications_enabled"?: boolean,"reminder_days_before"?: number,"reminder_hour"?: number
+                    "display_name"?: string,"id"?: string,"notifications_enabled"?: boolean,"overdue_reminders_enabled"?: boolean,"reminder_days_before"?: number,"reminder_hour"?: number
                   }
                   Relationships: [
                     
@@ -155,14 +155,14 @@ isOneToOne: false
                   ]
                 },"reminder_log": {
                   Row: {
-                    "due_date": string,"error": string | null,"sent_at": string,"status": string,"task_id": string,"user_id": string
+                    "due_date": string,"error": string | null,"kind": string,"remind_on": string,"sent_at": string,"status": string,"task_id": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "due_date": string,"error"?: string | null,"sent_at"?: string,"status"?: string,"task_id": string,"user_id": string
+                    "due_date": string,"error"?: string | null,"kind"?: string,"remind_on": string,"sent_at"?: string,"status"?: string,"task_id": string,"user_id": string
                   }
                   Update: {
-                    "due_date"?: string,"error"?: string | null,"sent_at"?: string,"status"?: string,"task_id"?: string,"user_id"?: string
+                    "due_date"?: string,"error"?: string | null,"kind"?: string,"remind_on"?: string,"sent_at"?: string,"status"?: string,"task_id"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {

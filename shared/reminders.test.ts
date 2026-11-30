@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  dueOverdueReminders,
   dueReminders,
+  isOverdueReminderDue,
+  overdueMessage,
   formatHour,
   isReminderDue,
   localHour,
@@ -167,5 +170,37 @@ describe('hour-based reminders (FB-006, D42)', () => {
     expect(reminderHoursLabel(1)).toBe('1 hour before')
     expect(reminderHoursLabel(3)).toBe('3 hours before')
     expect(localMinute('Asia/Kolkata', new Date('2026-12-10T10:00:00Z'))).toBe(30)
+  })
+})
+
+describe('overdue reminders (D43)', () => {
+  const dated = (fields: Partial<ReminderTask>) => ({ ...task(fields), dueDate: '2026-12-10' })
+
+  it('date-only: every day after the due date at the reminder hour, not on the due date', () => {
+    const t = dated({})
+    expect(isOverdueReminderDue(t, ARIEL, '2026-12-10', 23, 59)).toBe(false)
+    expect(isOverdueReminderDue(t, ARIEL, '2026-12-11', 8, 59)).toBe(false)
+    expect(isOverdueReminderDue(t, ARIEL, '2026-12-11', 9, 0)).toBe(true)
+    expect(isOverdueReminderDue(t, ARIEL, '2026-12-25', 9, 0)).toBe(true)
+  })
+
+  it('with a due time: also an hour after it on the due date (not if that is past midnight)', () => {
+    expect(isOverdueReminderDue(dated({ dueTime: '09:00' }), ARIEL, '2026-12-10', 9, 59)).toBe(false)
+    expect(isOverdueReminderDue(dated({ dueTime: '09:00' }), ARIEL, '2026-12-10', 10, 0)).toBe(true)
+    expect(isOverdueReminderDue(dated({ dueTime: '23:30' }), ARIEL, '2026-12-10', 23, 59)).toBe(false)
+  })
+
+  it('lists one per recipient and day; members who turned overdue reminders off are skipped', () => {
+    const tasks = [task({ id: 'late', dueDate: '2026-12-08' }), task({ id: 'future', dueDate: '2026-12-12' }), task({ id: 'none', dueDate: null })]
+    const list = dueOverdueReminders(tasks, [ARIEL, { ...NOA, overdueRemindersEnabled: false }], '2026-12-10', 9, 0)
+    expect(list).toEqual([
+      { taskId: 'late', userId: 'ariel', dueDate: '2026-12-08', title: 'Clean AC filters', daysOverdue: 2, dueTime: null, remindOn: '2026-12-10' },
+    ])
+  })
+
+  it('messages', () => {
+    expect(overdueMessage('Water plants', 0, '09:00')).toEqual({ title: 'Overdue: Water plants', body: 'Was due today at 09:00' })
+    expect(overdueMessage('Water plants', 1).body).toBe('Was due yesterday')
+    expect(overdueMessage('Water plants', 4).body).toBe('4 days overdue')
   })
 })

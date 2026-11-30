@@ -41,8 +41,8 @@ function repeating(fields: Record<string, unknown> = {}) {
   return createTask(w.a1, w.householdA, { kind: 'recurring', recurrence_unit: 'week', recurrence_interval: 1, due_date: isoDate(1), ...fields })
 }
 
-async function logStatus(taskId: string, userId: string): Promise<string | undefined> {
-  const { data } = await adminClient().from('reminder_log').select('status').eq('task_id', taskId).eq('user_id', userId).maybeSingle()
+async function logStatus(taskId: string, userId: string, kind: 'upcoming' | 'overdue' = 'upcoming'): Promise<string | undefined> {
+  const { data } = await adminClient().from('reminder_log').select('status').eq('task_id', taskId).eq('user_id', userId).eq('kind', kind).maybeSingle()
   return data?.status
 }
 
@@ -80,7 +80,7 @@ describe('processReminders', () => {
       title: 'Clean AC filters',
       body: 'Due tomorrow',
       url: `/tasks?task=${taskId}`,
-      tag: `task-${taskId}-${isoDate(1)}`,
+      tag: `task-${taskId}-upcoming-${isoDate(1)}`,
     })
     expect(await logStatus(taskId, w.a1.id)).toBe('sent')
 
@@ -118,11 +118,10 @@ describe('processReminders', () => {
     expect(again.sent[0]!.payload.body).toBe('Due today')
   })
 
-  it('assignee only; members with reminders off, completed one-time, overdue and not-yet-due tasks are skipped', async () => {
+  it('assignee only; members with reminders off, completed one-time and not-yet-due tasks are skipped', async () => {
     const assigned = await repeating({ assigned_to: w.a2.id })
     const done = await createTask(w.a1, w.householdA, { kind: 'one_time', due_date: isoDate(1) })
     await adminClient().from('tasks').update({ completed_at: new Date().toISOString() }).eq('id', done)
-    await repeating({ due_date: isoDate(-1) })
     await repeating({ due_date: isoDate(5) })
     const result = fakeSender()
     await run(result.sender)
@@ -191,10 +190,47 @@ describe('processReminders', () => {
     const { data: a2Sub } = await adminClient().from('push_subscriptions').select('last_error_at').eq('endpoint', a2Endpoint).single()
     expect(a2Sub?.last_error_at).not.toBeNull()
 
-    // B1 has no device: claimed, nothing sent.
+    // B1 has no device: nothing sent and nothing claimed, so turning notifications on later the same day still
+    // delivers it (e.g. a member who enables them after being assigned a task).
     const bTask = await createTask(w.b1, w.householdB, { kind: 'recurring', recurrence_unit: 'week', recurrence_interval: 1, due_date: isoDate(1) })
     const bRun = fakeSender()
     expect((await run(bRun.sender)).noDevices).toBe(1)
-    expect(await logStatus(bTask, w.b1.id)).toBe('no_devices')
+    expect(await logStatus(bTask, w.b1.id)).toBeUndefined()
+    const bEndpoint = await subscribe(w.b1.id)
+    try {
+      const later = fakeSender()
+      await run(later.sender)
+      expect(later.sent.map(s => s.endpoint)).toEqual([bEndpoint])
+      expect(await logStatus(bTask, w.b1.id)).toBe('sent')
+    } finally {
+      await adminClient().from('push_subscriptions').delete().eq('endpoint', bEndpoint)
+    }
+  })
+
+  it('overdue (D43): reminded once a day until completed; members can turn it off', async () => {
+    const taskId = await repeating({ title: 'Water plants', due_date: isoDate(-2) })
+    const today = fakeSender()
+    await run(today.sender)
+    expect(today.sent.map(s => s.endpoint).sort()).toEqual([a1Endpoint, a2Endpoint].sort())
+    expect(today.sent[0]!.payload).toMatchObject({ title: 'Overdue: Water plants', body: '2 days overdue' })
+    expect(await logStatus(taskId, w.a1.id, 'overdue')).toBe('sent')
+
+    // Again the same day: nothing. The next day: again (a fixed "now" one day later).
+    const again = fakeSender()
+    await run(again.sender)
+    expect(again.sent).toEqual([])
+    const tomorrow = fakeSender()
+    await processReminders(adminClient(), tomorrow.sender, { householdIds: [w.householdA], now: new Date(`${isoDate(1)}T12:00:00Z`) })
+    expect(tomorrow.sent.map(s => s.payload.body)).toEqual(['3 days overdue', '3 days overdue'])
+
+    // A2 turns overdue reminders off.
+    await adminClient().from('profiles').update({ overdue_reminders_enabled: false }).eq('id', w.a2.id)
+    try {
+      const later = fakeSender()
+      await processReminders(adminClient(), later.sender, { householdIds: [w.householdA], now: new Date(`${isoDate(2)}T12:00:00Z`) })
+      expect(later.sent.map(s => s.endpoint)).toEqual([a1Endpoint])
+    } finally {
+      await adminClient().from('profiles').update({ overdue_reminders_enabled: true }).eq('id', w.a2.id)
+    }
   })
 })

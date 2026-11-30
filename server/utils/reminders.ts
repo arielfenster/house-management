@@ -2,10 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../../types/database.types'
 import { addDays, localToday } from '../../shared/recurrence'
 import {
+  dueOverdueReminders,
   dueReminders,
   localHour,
   localMinute,
   normalizeTime,
+  overdueMessage,
   reminderMessage,
   REMINDER_DAYS_MAX,
   type ReminderMember,
@@ -72,9 +74,10 @@ export async function processReminders(
       .from('tasks')
       .select('id, household_id, title, due_date, due_time, remind_days_before, remind_hours_before, visibility, created_by, assigned_to')
       .in('household_id', householdIds)
-      // Open tasks only (a completed one-time task keeps its due date); recurring tasks are never completed.
+      // Open tasks only (completed one-time tasks are deleted, D40). Every overdue one (daily overdue reminders, D43)
+      // and those due within the reminder reach.
       .is('completed_at', null)
-      .gte('due_date', addDays(utcToday, -1))
+      .not('due_date', 'is', null)
       .lte('due_date', addDays(utcToday, REMINDER_DAYS_MAX + 1)),
   ])
   if (memberError) {
@@ -86,7 +89,7 @@ export async function processReminders(
   // Preferences live on profiles (no foreign key from household_members, so a second query).
   const userIds = [...new Set((members ?? []).map(m => m.user_id))]
   const { data: profiles, error: profileError } = userIds.length
-    ? await admin.from('profiles').select('id, reminder_days_before, reminder_hour, notifications_enabled').in('id', userIds)
+    ? await admin.from('profiles').select('id, reminder_days_before, reminder_hour, notifications_enabled, overdue_reminders_enabled').in('id', userIds)
     : { data: [], error: null }
   if (profileError) {
     throw new Error(`load profiles: ${profileError.message}`)
@@ -105,6 +108,76 @@ export async function processReminders(
     return list
   }
 
+  /**
+   * Claims and sends one reminder. A user with no device yet is skipped without a claim, so the reminder still goes
+   * out if they turn notifications on before its window ends (e.g. a member enabling them after being assigned).
+   */
+  async function deliver(reminder: {
+    taskId: string
+    userId: string
+    dueDate: string
+    kind: 'upcoming' | 'overdue'
+    remindOn: string
+    message: { title: string, body: string }
+  }) {
+    const subscriptions = await subscriptionsOf(reminder.userId)
+    if (!subscriptions.length) {
+      summary.noDevices++
+      return
+    }
+    const key = {
+      task_id: reminder.taskId,
+      user_id: reminder.userId,
+      due_date: reminder.dueDate,
+      kind: reminder.kind,
+      remind_on: reminder.remindOn,
+    }
+    // Claim first: only the run whose insert succeeds sends.
+    const { data: claimed, error: claimError } = await admin
+      .from('reminder_log')
+      .upsert(
+        {
+          ...key,
+          status: 'sending',
+        },
+        { onConflict: 'task_id,user_id,due_date,kind,remind_on', ignoreDuplicates: true },
+      )
+      .select('task_id')
+    if (claimError || !claimed?.length) {
+      return
+    }
+    summary.claimed++
+
+    let delivered = 0
+    let lastError = ''
+    for (const subscription of subscriptions) {
+      const result = await sender(subscription, {
+        ...reminder.message,
+        url: `/tasks?task=${reminder.taskId}`,
+        tag: `task-${reminder.taskId}-${reminder.kind}-${reminder.remindOn}`,
+      })
+      if (result.ok) {
+        delivered++
+        continue
+      }
+      lastError = result.error
+      if (result.gone) {
+        await admin.from('push_subscriptions').delete().eq('id', subscription.id)
+        subscriptionsByUser.set(reminder.userId, (subscriptionsByUser.get(reminder.userId) ?? []).filter(s => s.id !== subscription.id))
+        summary.removedSubscriptions++
+      } else {
+        await admin.from('push_subscriptions').update({ last_error_at: new Date().toISOString() }).eq('id', subscription.id)
+      }
+    }
+    if (delivered) {
+      summary.sent++
+      await admin.from('reminder_log').update({ status: 'sent', sent_at: new Date().toISOString() }).match(key)
+    } else {
+      summary.failed++
+      await admin.from('reminder_log').update({ status: 'failed', error: lastError.slice(0, 1000) || 'not delivered' }).match(key)
+    }
+  }
+
   for (const household of households) {
     const householdMembers: ReminderMember[] = (members ?? [])
       .filter(m => m.household_id === household.id && profileById.has(m.user_id))
@@ -115,6 +188,7 @@ export async function processReminders(
           reminderDaysBefore: profile.reminder_days_before,
           reminderHour: profile.reminder_hour,
           notificationsEnabled: profile.notifications_enabled,
+          overdueRemindersEnabled: profile.overdue_reminders_enabled,
         }
       })
     const householdTasks: ReminderTask[] = (tasks ?? [])
@@ -137,68 +211,34 @@ export async function processReminders(
       localHour(household.timezone, now),
       localMinute(household.timezone, now),
     )
-    summary.due += due.length
+    const overdue = dueOverdueReminders(
+      householdTasks,
+      householdMembers,
+      localToday(household.timezone, now),
+      localHour(household.timezone, now),
+      localMinute(household.timezone, now),
+    )
+    summary.due += due.length + overdue.length
 
     for (const reminder of due) {
-      // Claim first: only the run whose insert succeeds sends.
-      const { data: claimed, error: claimError } = await admin
-        .from('reminder_log')
-        .upsert(
-          {
-            task_id: reminder.taskId,
-            user_id: reminder.userId,
-            due_date: reminder.dueDate,
-            status: 'sending',
-          },
-          { onConflict: 'task_id,user_id,due_date', ignoreDuplicates: true },
-        )
-        .select('task_id')
-      if (claimError || !claimed?.length) {
-        continue
-      }
-      summary.claimed++
-
-      const subscriptions = await subscriptionsOf(reminder.userId)
-      const key = {
-        task_id: reminder.taskId,
-        user_id: reminder.userId,
-        due_date: reminder.dueDate,
-      }
-      if (!subscriptions.length) {
-        summary.noDevices++
-        await admin.from('reminder_log').update({ status: 'no_devices' }).match(key)
-        continue
-      }
-
-      const message = reminderMessage(reminder.title, reminder.daysUntilDue, reminder.dueTime)
-      let delivered = 0
-      let lastError = ''
-      for (const subscription of subscriptions) {
-        const result = await sender(subscription, {
-          ...message,
-          url: `/tasks?task=${reminder.taskId}`,
-          tag: `task-${reminder.taskId}-${reminder.dueDate}`,
-        })
-        if (result.ok) {
-          delivered++
-          continue
-        }
-        lastError = result.error
-        if (result.gone) {
-          await admin.from('push_subscriptions').delete().eq('id', subscription.id)
-          subscriptionsByUser.set(reminder.userId, (subscriptionsByUser.get(reminder.userId) ?? []).filter(s => s.id !== subscription.id))
-          summary.removedSubscriptions++
-        } else {
-          await admin.from('push_subscriptions').update({ last_error_at: new Date().toISOString() }).eq('id', subscription.id)
-        }
-      }
-      if (delivered) {
-        summary.sent++
-        await admin.from('reminder_log').update({ status: 'sent', sent_at: new Date().toISOString() }).match(key)
-      } else {
-        summary.failed++
-        await admin.from('reminder_log').update({ status: 'failed', error: lastError.slice(0, 1000) || 'not delivered' }).match(key)
-      }
+      await deliver({
+        taskId: reminder.taskId,
+        userId: reminder.userId,
+        dueDate: reminder.dueDate,
+        kind: 'upcoming',
+        remindOn: reminder.dueDate,
+        message: reminderMessage(reminder.title, reminder.daysUntilDue, reminder.dueTime),
+      })
+    }
+    for (const reminder of overdue) {
+      await deliver({
+        taskId: reminder.taskId,
+        userId: reminder.userId,
+        dueDate: reminder.dueDate,
+        kind: 'overdue',
+        remindOn: reminder.remindOn,
+        message: overdueMessage(reminder.title, reminder.daysOverdue, reminder.dueTime),
+      })
     }
   }
   return summary

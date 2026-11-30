@@ -118,3 +118,22 @@ test('due time with an hour reminder (FB-006): shown on the row and as the upcom
     await deleteUser(user.email)
   }
 })
+
+test('overdue reminders switch (D43): on by default, saved on change', async ({ page }, testInfo) => {
+  const user = newUser(`notif-overdue-${testInfo.project.name}`)
+  try {
+    await signUpWithHousehold(page, user)
+    await page.goto(ROUTES.notifications)
+    await waitForHydration(page)
+    const overdue = page.getByLabel(/Remind me every day while a task is overdue/)
+    await expect(overdue).toBeChecked()
+    const saved = page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().includes('/rest/v1/profiles') && (r.request().postData() ?? '').includes('overdue_reminders_enabled'))
+    await overdue.uncheck()
+    await saved
+    await page.reload()
+    await waitForHydration(page)
+    await expect(page.getByLabel(/Remind me every day while a task is overdue/)).not.toBeChecked()
+  } finally {
+    await deleteUser(user.email)
+  }
+})
