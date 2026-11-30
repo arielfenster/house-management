@@ -18,6 +18,7 @@
     "db:types:check": "node scripts/generate-database-types.ts --check",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:critical": "playwright test --grep @critical",
     "db:seed-demo": "node scripts/seed-demo.ts"
   },
   "dependencies": {

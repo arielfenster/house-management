@@ -55,7 +55,7 @@ async function startUpload(page: Page, file: { name: string, mimeType: string, b
   return sheet
 }
 
-test('upload, search, filter, preview, edit and delete files', async ({ page }, testInfo) => {
+test('upload, search, filter, preview, edit and delete files', { tag: '@critical' }, async ({ page }, testInfo) => {
   const user = newUser(`files-${testInfo.project.name}`)
   const list = page.getByRole('list', { name: 'Files' })
   const manualRow = list.getByRole('listitem').filter({ hasText: 'Boiler manual' })

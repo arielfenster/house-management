@@ -32,7 +32,7 @@ function urlPath(path: string): RegExp {
   return new RegExp(`${path.replace(/[/]/g, '\\/')}(\\?.*)?$`)
 }
 
-test('sign up, create a household, navigate, log out and back in', async ({ page }, testInfo) => {
+test('sign up, create a household, navigate, log out and back in', { tag: '@critical' }, async ({ page }, testInfo) => {
   const user = newUser(testInfo.project.name)
 
   try {

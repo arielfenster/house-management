@@ -58,7 +58,7 @@ async function openAddSheet(page: Page) {
   return sheet
 }
 
-test('add, show, spend, update and use up gift cards; the other member sees them', async ({ page, browser }, testInfo) => {
+test('add, show, spend, update and use up gift cards; the other member sees them', { tag: '@critical' }, async ({ page, browser }, testInfo) => {
   const user = newUser(`gift-${testInfo.project.name}`)
   const partner = newUser(`gift2-${testInfo.project.name}`)
   const list = page.getByRole('list', { name: 'Gift cards' })

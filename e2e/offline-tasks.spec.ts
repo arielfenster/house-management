@@ -31,7 +31,7 @@ async function openTasksOnline(page: Page) {
   })
 }
 
-test('completions made offline survive a restart without network and sync when back online', async ({ context, page }, testInfo) => {
+test('completions made offline survive a restart without network and sync when back online', { tag: '@critical' }, async ({ context, page }, testInfo) => {
   const user = newUser(`offline-tasks-${testInfo.project.name}`)
   try {
     await signUpWithHousehold(page, user)

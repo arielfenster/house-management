@@ -5,7 +5,7 @@ import { deleteUser, newUser } from './support/users'
 // TASKS-006: task list basics — empty state, quick add, one-tap completion (through POST /api/tasks/:id/complete)
 // and undo. The fuller task e2e suite is TASKS-011.
 
-test('quick add, complete and undo a task', async ({ page }, testInfo) => {
+test('quick add, complete and undo a task', { tag: '@critical' }, async ({ page }, testInfo) => {
   const user = newUser(`tasks-${testInfo.project.name}`)
 
   try {

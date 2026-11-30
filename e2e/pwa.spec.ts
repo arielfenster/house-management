@@ -10,7 +10,7 @@ import { deleteUser, newUser } from './support/users'
 /** Static shell files: hashed Nuxt assets, Nuxt's build manifests, icons, the web manifest, the offline shell. */
 const SHELL_FILE = new RegExp(`^/(?:_nuxt/[\\w.-]+\\.(?:js|css)|_nuxt/builds/(?:meta/)?[\\w.-]+\\.json|[\\w.-]+\\.(?:png|ico|svg|webmanifest))$|^${ROUTES.offlineShell}$`)
 
-test('service worker caches only the app shell', async ({ page }, testInfo) => {
+test('service worker caches only the app shell', { tag: '@critical' }, async ({ page }, testInfo) => {
   const user = newUser(testInfo.project.name)
 
   try {

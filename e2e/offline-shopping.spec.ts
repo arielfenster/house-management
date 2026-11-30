@@ -40,7 +40,7 @@ async function goOffline(context: BrowserContext, page: Page) {
   await expect(syncStatus(page)).toContainText('Offline')
 }
 
-test('changes made offline survive a restart without network and sync when back online', async ({ context, page }, testInfo) => {
+test('changes made offline survive a restart without network and sync when back online', { tag: '@critical' }, async ({ context, page }, testInfo) => {
   const user = newUser(`offline-shop-${testInfo.project.name}`)
   try {
     await signUpWithHousehold(page, user)

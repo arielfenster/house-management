@@ -70,7 +70,7 @@ async function paste(page: Page, text: string) {
   }, text)
 }
 
-test('rapid entry keeps the input focused; a pasted list becomes one item per line', async ({ page }, testInfo) => {
+test('rapid entry keeps the input focused; a pasted list becomes one item per line', { tag: '@critical' }, async ({ page }, testInfo) => {
   const user = newUser(`shop-add-${testInfo.project.name}`)
   try {
     await signUpWithHousehold(page, user)
