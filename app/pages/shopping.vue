@@ -97,10 +97,12 @@ function onSectionDrop(move: SortableMove) {
 }
 
 // Items can be dragged any time, by the whole row (SHOP-008): on touch after a short press-and-hold, so a tap still
-// ticks and a swipe still scrolls; with a mouse after a few pixels of movement. In arrange mode the press is instant.
+// ticks and a swipe still scrolls; with a mouse after a few pixels of movement. In arrange mode only the grip handle
+// drags (instantly), so touching anywhere else on a row scrolls the list (FB-013).
 const itemSortable = computed(() => ({
   group: 'shopping-items',
   disabled: false,
+  handle: arranging.value ? '.drag-handle' : undefined,
   touchDelay: arranging.value ? 0 : 250,
   onMove: onItemDrop,
   onDragStart: () => setDragging(true),
@@ -171,7 +173,7 @@ const loading = initialLoading
       </ClientOnly>
     </div>
     <p v-else class="mb-3 text-sm text-muted-foreground">
-      Drag the handles to reorder sections and items. Items can also be dragged any time: press and hold on a phone.
+      Drag the ⋮⋮ handles to reorder sections and items; touch anywhere else to scroll.
     </p>
 
     <!-- At the top, above the list. New sections become the add target, so the next items typed go straight in. -->

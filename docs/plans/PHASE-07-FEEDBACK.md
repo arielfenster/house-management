@@ -27,6 +27,7 @@ Backfilled 2026-11-30 (requests made in chat before tickets were introduced; num
 - [x] FB-010 — "add another option to group tasks by assignee": Group by → Assignee, "Unassigned" last, rows omit the name their heading shows (D39). Commit `38a9ce6`.
 - [x] FB-011 — "in the remind me option there are 2 'on the due date' and 24 hours and 1 day before, which are the same": no duplicate of the default day choice; "24 hours before" dropped (D42). Commit `0e6810c`.
 - [x] FB-012 — "create a task with due date and time and have a reminder at that time" (with: "have it say 'on due time'", "remove the 'notification setting' option for now", "initial value on due time if it has a time, else on due date"): "On due time" choice (0 hours, "Due now (18:30)"), reminders counted from a due time sent on the last 15-minute run at or before their time (never late), no "Notifications setting" entry for now, starting value by whether the task has a time (D42). Commit `63c632a` (migration `20261130130000_remind_on_due_time`).
+- [x] FB-013 — "when going into arrange mode in shopping i dont know where to click to be able to scroll … everytime i touch i end up moving a section or item" (requested 2026-11-30): in arrange mode only the grip handles drag (items and section headings); touching anywhere else on a row scrolls. Hint text says so. Small.
 
 ## Acceptance Criteria
 - [x] Each item done as decided in D38–D42, or explicitly dropped with the reason
