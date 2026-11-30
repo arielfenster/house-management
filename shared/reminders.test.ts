@@ -80,8 +80,8 @@ describe('dueReminders', () => {
   it('lists each due (task, user) with days until due', () => {
     const tasks = [task({ id: 'a', dueDate: '2026-12-10' }), task({ id: 'b', dueDate: '2026-12-20' }), task({ id: 'c', dueDate: null })]
     expect(dueReminders(tasks, [ARIEL, NOA], '2026-12-09', 21)).toEqual([
-      { taskId: 'a', userId: 'ariel', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1, dueTime: null },
-      { taskId: 'a', userId: 'noa', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1, dueTime: null },
+      { taskId: 'a', userId: 'ariel', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1, dueTime: null, onDueTime: false },
+      { taskId: 'a', userId: 'noa', dueDate: '2026-12-10', title: 'Clean AC filters', daysUntilDue: 1, dueTime: null, onDueTime: false },
     ])
   })
 })
@@ -138,8 +138,25 @@ describe('hour-based reminders (FB-006, D42)', () => {
 
   it('crosses midnight backwards', () => {
     const early = dated({ dueTime: '01:00', remindHoursBefore: 3 })
-    expect(isReminderDue(early, ARIEL, '2026-12-09', 21, 59)).toBe(false)
+    expect(isReminderDue(early, ARIEL, '2026-12-09', 21, 45)).toBe(false)
     expect(isReminderDue(early, ARIEL, '2026-12-09', 22, 0)).toBe(true)
+  })
+
+  it('never late: sent on the last 15-minute run at or before the moment', () => {
+    const odd = dated({ dueTime: '18:20', remindHoursBefore: 0 })
+    expect(isReminderDue(odd, ARIEL, '2026-12-10', 18, 0)).toBe(false)
+    expect(isReminderDue(odd, ARIEL, '2026-12-10', 18, 15)).toBe(true)
+    const quarter = dated({ dueTime: '18:30', remindHoursBefore: 0 })
+    expect(isReminderDue(quarter, ARIEL, '2026-12-10', 18, 15)).toBe(false)
+    expect(isReminderDue(quarter, ARIEL, '2026-12-10', 18, 30)).toBe(true)
+  })
+
+  it('on due time: "Due now (18:30)"', () => {
+    const now = dated({ dueTime: '18:30', remindHoursBefore: 0 })
+    const [due] = dueReminders([now], [ARIEL], '2026-12-10', 18, 30)
+    expect(due).toMatchObject({ onDueTime: true, dueTime: '18:30' })
+    expect(reminderMessage('Water plants', 0, '18:30', true).body).toBe('Due now (18:30)')
+    expect(reminderHoursLabel(0)).toBe('On due time')
   })
 
   it('a due time without an hour override keeps the day-based timing', () => {

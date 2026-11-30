@@ -22,10 +22,9 @@ test('reminder defaults, upcoming reminders and the per-task override', async ({
     due.setDate(due.getDate() + 5)
     const dueIso = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`
     await sheet.getByLabel('First due').fill(dueIso)
-    await expect(sheet.getByLabel('Remind me')).toHaveValue('')
-    await expect(sheet.getByLabel('Remind me').locator('option').first()).toHaveText('Default (1 day before)')
-    // The default is not offered a second time.
-    await expect(sheet.getByLabel('Remind me').locator('option', { hasText: /^1 day before$/ })).toHaveCount(0)
+    // No "Notifications setting" entry: the form starts on "On the due date".
+    await expect(sheet.getByLabel('Remind me')).toHaveValue('0')
+    await expect(sheet.getByLabel('Remind me').locator('option', { hasText: /^Notifications setting/ })).toHaveCount(0)
     await sheet.getByRole('button', { name: 'Add task' }).click()
     await expect(sheet).toBeHidden()
 
@@ -58,7 +57,8 @@ test('reminder defaults, upcoming reminders and the per-task override', async ({
     await upcoming.getByRole('link', { name: /Clean AC filters/ }).click()
     sheet = page.getByRole('dialog', { name: 'Edit task' })
     await expect(sheet.getByLabel('Remind me')).toBeVisible()
-    await expect(sheet.getByLabel('Remind me').locator('option').first()).toHaveText('Default (3 days before)')
+    // Saved with the timing it was created with.
+    await expect(sheet.getByLabel('Remind me')).toHaveValue('0')
     await sheet.getByLabel('Remind me').selectOption('7')
     await sheet.getByRole('button', { name: 'Save' }).click()
     await expect(sheet).toBeHidden()
@@ -97,9 +97,13 @@ test('due time with an hour reminder (FB-006): shown on the row and as the upcom
     await page.getByRole('button', { name: 'New task' }).click()
     const sheet = page.getByRole('dialog', { name: 'New task' })
     await sheet.getByRole('button', { name: 'Tomorrow' }).click()
+    // Without a time "Remind me" starts on "On the due date"; adding a time switches it to "On due time".
+    await expect(sheet.getByLabel('Remind me')).toHaveValue('0')
     await sheet.getByLabel('Time').fill('18:30')
-    // No "24 hours before": "1 day before" covers it.
+    await expect(sheet.getByLabel('Remind me')).toHaveValue('h0')
+    // No "24 hours before": "1 day before" covers it. "On due time" is offered first.
     await expect(sheet.getByLabel('Remind me').locator('option', { hasText: '24 hours before' })).toHaveCount(0)
+    await expect(sheet.getByLabel('Remind me').locator('option').first()).toHaveText('On due time')
     await sheet.getByLabel('Remind me').selectOption({ label: '3 hours before' })
     await sheet.getByRole('button', { name: 'Add task' }).click()
     await expect(sheet).toBeHidden()

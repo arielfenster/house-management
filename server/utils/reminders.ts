@@ -227,7 +227,7 @@ export async function processReminders(
         dueDate: reminder.dueDate,
         kind: 'upcoming',
         remindOn: reminder.dueDate,
-        message: reminderMessage(reminder.title, reminder.daysUntilDue, reminder.dueTime),
+        message: reminderMessage(reminder.title, reminder.daysUntilDue, reminder.dueTime, reminder.onDueTime),
       })
     }
     for (const reminder of overdue) {

@@ -94,11 +94,11 @@ export const taskFormSchema = v.pipe(
       v.transform(text => (text === '' ? null : Number(text))),
       v.nullable(v.pipe(v.number(), v.integer('Choose when to be reminded.'), v.minValue(0), v.maxValue(60))),
     ),
-    // Hours before the due time (FB-006); '' = not hour-based.
+    // Hours before the due time (FB-006); '' = not hour-based; '0' = on due time.
     remindHoursBefore: v.pipe(
       v.string(),
       v.transform(text => (text === '' ? null : Number(text))),
-      v.nullable(v.pipe(v.number(), v.integer('Choose when to be reminded.'), v.minValue(1), v.maxValue(48))),
+      v.nullable(v.pipe(v.number(), v.integer('Choose when to be reminded.'), v.minValue(0), v.maxValue(48))),
     ),
     assignedTo: v.pipe(
       v.string(),
@@ -137,7 +137,7 @@ export interface TaskFormValues {
   assignedTo: string
   /** '' = the member's default reminder timing; else days before as text. */
   remindDaysBefore: string
-  /** '' = not hour-based; else hours before the due time (needs one). Wins over `remindDaysBefore`. */
+  /** '' = not hour-based; else hours before the due time ('0' = on due time; needs one). Wins over `remindDaysBefore`. */
   remindHoursBefore: string
   /** '' = None. */
   categoryId: string
@@ -175,7 +175,7 @@ export function taskFormToColumns(form: TaskFormOutput): TaskFormColumns {
     recurrence_interval: recurring ? form.recurrenceInterval : null,
     assigned_to: form.assignedTo,
     // Only dated tasks are reminded; an undated one-time task keeps no override.
-    remind_days_before: form.dueDate && !(form.dueTime && form.remindHoursBefore) ? form.remindDaysBefore : null,
+    remind_days_before: form.dueDate && !(form.dueTime && form.remindHoursBefore !== null) ? form.remindDaysBefore : null,
     remind_hours_before: form.dueDate && form.dueTime ? form.remindHoursBefore : null,
     category_id: form.categoryId,
     room_id: form.roomId,

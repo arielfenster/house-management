@@ -160,12 +160,25 @@ describe('processReminders', () => {
     expect(onTime.sent.map(s => s.payload.body)).toEqual(['Due today at 18:30', 'Due today at 18:30'])
   })
 
-  it('a due time needs a due date; hour reminders need a due time and stay within 1–48', async () => {
+  it('on due time: sent on the last run at or before it ("Due now")', async () => {
+    const due = isoDate(1)
+    await repeating({ due_date: due, due_time: '18:20', remind_hours_before: 0 })
+    const before = fakeSender()
+    await processReminders(adminClient(), before.sender, { householdIds: [w.householdA], now: new Date(`${due}T18:00:00Z`) })
+    expect(before.sent).toEqual([])
+    const run1815 = fakeSender()
+    await processReminders(adminClient(), run1815.sender, { householdIds: [w.householdA], now: new Date(`${due}T18:15:00Z`) })
+    expect(run1815.sent.map(s => s.payload.body)).toEqual(['Due now (18:20)', 'Due now (18:20)'])
+  })
+
+  it('a due time needs a due date; hour reminders need a due time and stay within 0–48', async () => {
     const base = { household_id: w.householdA, title: 'Book the plumber', kind: 'one_time' }
     expect((await w.a1.client.from('tasks').insert({ ...base, due_time: '10:00' })).error?.code).toBe('23514')
     expect((await w.a1.client.from('tasks').insert({ ...base, due_date: isoDate(2), remind_hours_before: 3 })).error?.code).toBe('23514')
     expect((await w.a1.client.from('tasks').insert({ ...base, due_date: isoDate(2), due_time: '10:00', remind_hours_before: 49 })).error?.code).toBe('23514')
     expect((await w.a1.client.from('tasks').insert({ ...base, due_date: isoDate(2), due_time: '10:00', remind_hours_before: 3 })).error).toBeNull()
+    expect((await w.a1.client.from('tasks').insert({ ...base, due_date: isoDate(2), due_time: '10:00', remind_hours_before: 0 })).error).toBeNull()
+    expect((await w.a1.client.from('tasks').insert({ ...base, due_date: isoDate(2), due_time: '10:00', remind_hours_before: -1 })).error?.code).toBe('23514')
   })
 
   it('a private task reminds only its creator', async () => {

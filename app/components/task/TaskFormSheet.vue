@@ -42,6 +42,21 @@ const rooms = useTaskList('rooms')
 
 const open = defineModel<boolean>('open', { required: true })
 
+const { settings: reminderSettings } = useReminderSettings()
+
+/** Starting "Remind me" for a task without its own timing: on due time if it has a time, else on the due date. */
+function defaultRemind(hasTime: boolean): { remindDaysBefore: string, remindHoursBefore: string } {
+  return hasTime
+    ? {
+        remindDaysBefore: '',
+        remindHoursBefore: '0',
+      }
+    : {
+        remindDaysBefore: '0',
+        remindHoursBefore: '',
+      }
+}
+
 function initialValues(): TaskFormValues {
   const task = props.task
   return {
@@ -53,8 +68,14 @@ function initialValues(): TaskFormValues {
     recurrenceInterval: String(task?.recurrenceInterval ?? 1),
     recurrenceUnit: task?.recurrenceUnit ?? 'week',
     assignedTo: task?.assignedTo ?? '',
-    remindDaysBefore: task?.remindDaysBefore === null || task?.remindDaysBefore === undefined ? '' : String(task.remindDaysBefore),
-    remindHoursBefore: task?.remindHoursBefore ? String(task.remindHoursBefore) : '',
+    // No "Notifications setting" entry for now: a task without its own timing starts on "On due time" (with a time)
+    // or "On the due date".
+    ...(task?.remindDaysBefore != null || task?.remindHoursBefore != null
+      ? {
+          remindDaysBefore: task.remindDaysBefore == null ? '' : String(task.remindDaysBefore),
+          remindHoursBefore: task.remindHoursBefore == null ? '' : String(task.remindHoursBefore),
+        }
+      : defaultRemind(Boolean(task?.dueTime))),
     categoryId: task?.categoryId ?? '',
     roomId: task?.roomId ?? '',
   }
@@ -65,37 +86,37 @@ const errors = ref<Record<string, string>>({})
 const formError = ref('')
 const saving = ref(false)
 
+// Set while the sheet loads a task: its time is not a user edit, so the time watcher below leaves "Remind me" alone.
+let loadingValues = false
+
 // Fresh values every time the sheet opens (new task, or another task to edit).
 watch(open, (isOpen) => {
   if (isOpen) {
-    Object.assign(form, initialValues())
+    const values = initialValues()
+    loadingValues = values.dueTime !== form.dueTime
+    Object.assign(form, values)
     errors.value = {}
     formError.value = ''
   }
 })
 
-const { settings: reminderSettings } = useReminderSettings()
 const remindOptions = computed(() => {
-  const defaultDays = reminderSettings.value?.reminderDaysBefore
   const days = new Set<number>(REMINDER_DAY_OPTIONS)
-  // "Default (on the due date)" already says it: no second "On the due date" (or whatever the default is) …
+  // The member's default and a value saved earlier always show.
+  const defaultDays = reminderSettings.value?.reminderDaysBefore
   if (defaultDays !== undefined) {
-    days.delete(defaultDays)
+    days.add(defaultDays)
   }
-  // … unless it is what this task has saved (or another value saved earlier), so the choice still shows.
   if (props.task?.remindDaysBefore != null) {
     days.add(props.task.remindDaysBefore)
   }
   // With a due time (FB-006): "N hours before" first, then the day choices. Hour values are "h3".
   const hours = new Set<number>(form.dueTime ? REMINDER_HOUR_OPTIONS : [])
-  if (form.dueTime && props.task?.remindHoursBefore) {
+  if (form.dueTime && props.task?.remindHoursBefore != null) {
     hours.add(props.task.remindHoursBefore)
   }
+  // No "Notifications setting" entry for now (removed at your request, 2026-11-30): only concrete choices.
   return [
-    {
-      value: '',
-      label: defaultDays === undefined ? 'Default' : `Default (${reminderDaysLabel(defaultDays).toLowerCase()})`,
-    },
     ...[...hours].sort((a, b) => a - b).map(h => ({
       value: `h${h}`,
       label: reminderHoursLabel(h),
@@ -121,10 +142,17 @@ const remindChoice = computed({
   },
 })
 
-// Hour reminders need a time: clearing the time falls back to the default timing.
-watch(() => form.dueTime, (time) => {
-  if (!time && form.remindHoursBefore) {
-    form.remindHoursBefore = ''
+// Follow the time field: adding a time while "Remind me" is still "On the due date" switches it to "On due time";
+// clearing the time turns any hour choice (which needs a time) back into "On the due date".
+watch(() => form.dueTime, (time, previous) => {
+  if (loadingValues) {
+    loadingValues = false
+    return
+  }
+  if (time && !previous && form.remindHoursBefore === '' && form.remindDaysBefore === '0') {
+    Object.assign(form, defaultRemind(true))
+  } else if (!time && form.remindHoursBefore !== '') {
+    Object.assign(form, defaultRemind(false))
   }
 })
 

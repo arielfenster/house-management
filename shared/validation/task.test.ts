@@ -158,3 +158,10 @@ describe('category / room', () => {
     expect(errors(form({ dueDate: '2026-12-01', dueTime: '10:00', remindHoursBefore: '49' }))).toHaveProperty('remindHoursBefore')
   })
 })
+
+describe('on due time (0 hours before)', () => {
+  it('is kept as 0, not treated as empty', () => {
+    const onTime = v.parse(taskFormSchema, form({ dueDate: '2026-12-01', dueTime: '18:30', remindHoursBefore: '0', remindDaysBefore: '2' }))
+    expect(taskFormToColumns(onTime)).toMatchObject({ remind_hours_before: 0, remind_days_before: null })
+  })
+})

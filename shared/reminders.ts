@@ -27,11 +27,20 @@ export function reminderDaysLabel(days: number): string {
   return days === 1 ? '1 day before' : `${days} days before`
 }
 
-/** Choices for "hours before" (tasks with a due time, FB-006). No 24: "1 day before" covers it. */
-export const REMINDER_HOUR_OPTIONS = [1, 2, 3, 6, 12] as const
+/** Choices for "hours before" (tasks with a due time, FB-006). 0 = on due time. No 24: "1 day before" covers it. */
+export const REMINDER_HOUR_OPTIONS = [0, 1, 2, 3, 6, 12] as const
 export const REMINDER_HOURS_BEFORE_MAX = 48
 
+/**
+ * The job runs every 15 minutes. A reminder counted from a due time goes out on the last run at or before its time
+ * (up to this many minutes early, never late): an 18:30 one at 18:30, an 18:20 one at 18:15.
+ */
+export const REMINDER_JOB_INTERVAL_MINUTES = 15
+
 export function reminderHoursLabel(hours: number): string {
+  if (hours === 0) {
+    return 'On due time'
+  }
   return hours === 1 ? '1 hour before' : `${hours} hours before`
 }
 
@@ -124,7 +133,7 @@ export function reminderDate(task: ReminderTask & { dueDate: string }, member: R
 /** When (local date + minutes after midnight) the member is reminded: hours before the due time, or days before. */
 export function reminderMoment(task: ReminderTask & { dueDate: string }, member: ReminderMember): { date: string, minute: number } {
   const dueMinutes = task.dueTime ? timeToMinutes(task.dueTime) : null
-  if (dueMinutes !== null && task.remindHoursBefore) {
+  if (dueMinutes !== null && task.remindHoursBefore != null) {
     const at = dueMinutes - task.remindHoursBefore * 60
     const dayShift = Math.floor(at / MINUTES_PER_DAY)
     return {
@@ -150,7 +159,18 @@ export function isReminderDue(
     return false
   }
   const at = reminderMoment(task, member)
-  return today > at.date || (today === at.date && hour * 60 + minute >= at.minute)
+  const now = hour * 60 + minute
+  if (isTimedReminder(task)) {
+    // Never late: due on the last job run at or before the moment (see REMINDER_JOB_INTERVAL_MINUTES).
+    const elapsed = daysBetween(at.date, today) * MINUTES_PER_DAY + now - at.minute
+    return elapsed > -REMINDER_JOB_INTERVAL_MINUTES
+  }
+  return today > at.date || (today === at.date && now >= at.minute)
+}
+
+/** Counted from the task's due time ("N hours before" / "on due time") rather than days before at an hour. */
+function isTimedReminder(task: ReminderTask): boolean {
+  return task.remindHoursBefore != null && task.dueTime != null && timeToMinutes(task.dueTime) !== null
 }
 
 export interface DueReminder {
@@ -162,6 +182,8 @@ export interface DueReminder {
   daysUntilDue: number
   /** Due time (`HH:MM`) if the task has one. */
   dueTime: string | null
+  /** The task is reminded "on due time" (0 hours before). */
+  onDueTime: boolean
 }
 
 /** Every (task, user) reminder that is due at `today`/`hour`/`minute` for one household. */
@@ -187,6 +209,7 @@ export function dueReminders(
           title: task.title,
           daysUntilDue: daysBetween(today, dueDate),
           dueTime: normalizeTime(task.dueTime ?? null),
+          onDueTime: task.remindHoursBefore === 0 && isTimedReminder(task),
         })
       }
     }
@@ -194,8 +217,17 @@ export function dueReminders(
   return result
 }
 
-/** Notification text: title = the task, body = when it is due ("Due today at 18:00" with a due time). */
-export function reminderMessage(title: string, daysUntilDue: number, dueTime: string | null = null): { title: string, body: string } {
+/**
+ * Notification text: title = the task, body = when it is due ("Due today at 18:00" with a due time; "Due now (18:30)"
+ * for an "on due time" reminder).
+ */
+export function reminderMessage(title: string, daysUntilDue: number, dueTime: string | null = null, onDueTime = false): { title: string, body: string } {
+  if (onDueTime && dueTime && daysUntilDue <= 0) {
+    return {
+      title,
+      body: `Due now (${dueTime})`,
+    }
+  }
   let body: string
   if (daysUntilDue <= 0) {
     body = 'Due today'
