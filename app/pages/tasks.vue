@@ -5,18 +5,20 @@ import {
   CloudOffIcon,
   DoorOpenIcon,
   ListChecksIcon,
+  LockIcon,
   PlusIcon,
   RefreshCwIcon,
   SquareCheckIcon,
   TagIcon,
   Trash2Icon,
   UserRoundIcon,
+  UsersIcon,
 } from '@lucide/vue'
 import type { Component } from 'vue'
 import type { BulkOption } from '~/components/task/TaskBulkSheet.vue'
 import { taskCount, type BulkField } from '#shared/task-bulk'
 import type { TaskListItem } from '~/composables/use-tasks'
-import { countByStatus, filterTasks, groupTasks } from '#shared/task-filter'
+import { countByStatus, filterTasks, groupTasks, splitByVisibility } from '#shared/task-filter'
 
 // Tasks: "New task" (full form; header on desktop, floating button on phones), quick add, search + Filters sheet + status tabs (TASKS-009),
 // open tasks sorted overdue → soonest → undated, one-tap completion with undo (TASKS-006),
@@ -186,8 +188,8 @@ const narrowed = computed(() => activeFilters.value.length > 0 || facets.value.q
 
 const visibleTasks = computed(() => filterTasks(tasks.value, status.value, facets.value, today.value))
 
-// Grouped under room/category headings (FB-003, D39); one unnamed group when not grouping.
-const taskGroups = computed(() => groupTasks(visibleTasks.value, groupBy.value, memberNames.value))
+// Private above Shared when any private task is shown (FB-015); each then grouped by room/category/assignee (FB-003).
+const visibilitySections = computed(() => splitByVisibility(visibleTasks.value))
 const NO_GROUP_NAME = {
   room: 'No room',
   category: 'No category',
@@ -317,49 +319,81 @@ async function onListsChanged() {
       </template>
     </EmptyState>
 
-    <!-- One bordered box with dividers between rows (docs/05: separators, not cards). -->
-    <ul v-else-if="groupBy === 'none'" aria-label="Tasks" class="overflow-hidden rounded-lg border border-foreground/20 bg-card shadow-xs">
-      <TaskRow
-        v-for="task in visibleTasks"
-        :key="task.id"
-        :task="task"
-        :today="today"
-        :assignee-name="task.assignedTo ? memberNames.get(task.assignedTo) : null"
-        :selecting="selecting"
-        :selected="selection.has(task.id)"
-        @complete="complete(task)"
-        @open="openTask(task)"
-        @toggle="toggleSelected(task.id)"
-      />
-    </ul>
-
-    <!-- Grouped (FB-003): the same box, with a small heading per room/category like the shopping sections. -->
-    <div v-else class="overflow-hidden rounded-lg border border-foreground/20 bg-card shadow-xs" data-testid="task-groups">
+    <!--
+      Private tasks (FB-015, D44): when any are shown, a "Private" section (only you see these) sits above "Shared";
+      otherwise one list as before. Each section is one bordered box with dividers between rows (docs/05: separators,
+      not cards); grouped (FB-003), with a small heading per room/category/assignee like the shopping sections.
+    -->
+    <div v-else class="space-y-5">
       <section
-        v-for="group in taskGroups"
-        :key="group.key"
-        :aria-labelledby="`task-group-${group.key || 'none'}`"
-        class="border-b border-foreground/10 last:border-b-0"
+        v-for="section in visibilitySections"
+        :key="section.key"
+        :aria-labelledby="section.key === 'all' ? undefined : `task-section-${section.key}`"
+        :data-testid="`task-section-${section.key}`"
       >
         <h2
-          :id="`task-group-${group.key || 'none'}`"
-          class="flex items-baseline gap-2 border-b border-foreground/15 bg-group-heading px-4 pt-3 pb-1.5 text-xs font-semibold tracking-wide text-group-heading-foreground uppercase"
+          v-if="section.key !== 'all'"
+          :id="`task-section-${section.key}`"
+          class="mb-1.5 flex items-center gap-1.5 px-1 text-sm font-semibold"
         >
-          <span class="min-w-0 truncate" dir="auto">{{ group.name ?? noGroupName }}</span>
-          <span class="font-normal tabular-nums">{{ group.tasks.length }}</span>
+          <LockIcon v-if="section.key === 'private'" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <UsersIcon v-else class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          {{ section.key === 'private' ? 'Private' : 'Shared' }}
+          <span class="font-normal text-muted-foreground tabular-nums">{{ section.tasks.length }}</span>
+          <span v-if="section.key === 'private'" class="ms-auto text-xs font-normal text-muted-foreground">Only you can see these</span>
         </h2>
-        <ul :aria-label="group.name ?? noGroupName">
+
+        <ul
+          v-if="groupBy === 'none'"
+          :aria-label="section.key === 'private' ? 'Private tasks' : section.key === 'shared' ? 'Shared tasks' : 'Tasks'"
+          class="overflow-hidden rounded-lg border border-foreground/20 bg-card shadow-xs"
+        >
           <TaskRow
-            v-for="task in group.tasks"
+            v-for="task in section.tasks"
             :key="task.id"
             :task="task"
             :today="today"
-            :grouped-by="groupBy"
             :assignee-name="task.assignedTo ? memberNames.get(task.assignedTo) : null"
-                @complete="complete(task)"
-                @open="openTask(task)"
+            :selecting="selecting"
+            :selected="selection.has(task.id)"
+            @complete="complete(task)"
+            @open="openTask(task)"
+            @toggle="toggleSelected(task.id)"
           />
         </ul>
+
+        <div v-else class="overflow-hidden rounded-lg border border-foreground/20 bg-card shadow-xs" data-testid="task-groups">
+          <section
+            v-for="group in groupTasks(section.tasks, groupBy, memberNames)"
+            :key="group.key"
+            :aria-labelledby="`task-group-${section.key}-${group.key || 'none'}`"
+            class="border-b border-foreground/10 last:border-b-0"
+          >
+            <component
+              :is="section.key === 'all' ? 'h2' : 'h3'"
+              :id="`task-group-${section.key}-${group.key || 'none'}`"
+              class="flex items-baseline gap-2 border-b border-foreground/15 bg-group-heading px-4 pt-3 pb-1.5 text-xs font-semibold tracking-wide text-group-heading-foreground uppercase"
+            >
+              <span class="min-w-0 truncate" dir="auto">{{ group.name ?? noGroupName }}</span>
+              <span class="font-normal tabular-nums">{{ group.tasks.length }}</span>
+            </component>
+            <ul :aria-label="group.name ?? noGroupName">
+              <TaskRow
+                v-for="task in group.tasks"
+                :key="task.id"
+                :task="task"
+                :today="today"
+                :grouped-by="groupBy"
+                :assignee-name="task.assignedTo ? memberNames.get(task.assignedTo) : null"
+                :selecting="selecting"
+                :selected="selection.has(task.id)"
+                @complete="complete(task)"
+                @open="openTask(task)"
+                @toggle="toggleSelected(task.id)"
+              />
+            </ul>
+          </section>
+        </div>
       </section>
     </div>
 

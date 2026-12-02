@@ -8,6 +8,7 @@ import {
   groupTasks,
   isTaskGroupBy,
   matchesQuery,
+  splitByVisibility,
   type FilterableTask,
   type TaskFacets,
 } from './task-filter'
@@ -167,5 +168,24 @@ describe('groupTasks', () => {
     expect(isTaskGroupBy('assignee')).toBe(true)
     expect(isTaskGroupBy('kind')).toBe(false)
     expect(isTaskGroupBy(undefined)).toBe(false)
+  })
+})
+
+describe('splitByVisibility (FB-015)', () => {
+  const a = { id: 'a', visibility: 'shared' as const }
+  const b = { id: 'b', visibility: 'private' as const }
+  const c = { id: 'c', visibility: 'shared' as const }
+
+  it('is one list when nothing is private', () => {
+    expect(splitByVisibility([a, c])).toEqual([{ key: 'all', tasks: [a, c] }])
+    expect(splitByVisibility([])).toEqual([{ key: 'all', tasks: [] }])
+  })
+
+  it('puts private tasks first, keeping order', () => {
+    expect(splitByVisibility([a, b, c])).toEqual([{ key: 'private', tasks: [b] }, { key: 'shared', tasks: [a, c] }])
+  })
+
+  it('leaves out an empty shared section', () => {
+    expect(splitByVisibility([b])).toEqual([{ key: 'private', tasks: [b] }])
   })
 })

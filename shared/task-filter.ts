@@ -176,3 +176,34 @@ export function groupTasks<T extends GroupableTask>(
     return a.name.localeCompare(b.name)
   })
 }
+
+/**
+ * Private tasks (FB-015, D44): when any are shown, the list is split into a "Private" section (only you see these)
+ * above a "Shared" one; otherwise it is one list. Empty sections are left out. Order inside each is kept.
+ */
+export interface VisibilitySection<T> {
+  key: 'private' | 'shared' | 'all'
+  tasks: T[]
+}
+
+export function splitByVisibility<T extends { visibility: 'private' | 'shared' }>(tasks: readonly T[]): VisibilitySection<T>[] {
+  const privateTasks = tasks.filter(task => task.visibility === 'private')
+  if (!privateTasks.length) {
+    return [{
+      key: 'all',
+      tasks: [...tasks],
+    }]
+  }
+  const sharedTasks = tasks.filter(task => task.visibility === 'shared')
+  const sections: VisibilitySection<T>[] = [{
+    key: 'private',
+    tasks: privateTasks,
+  }]
+  if (sharedTasks.length) {
+    sections.push({
+      key: 'shared',
+      tasks: sharedTasks,
+    })
+  }
+  return sections
+}

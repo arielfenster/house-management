@@ -7,7 +7,7 @@ import { dueLabel, sortTasks } from '#shared/task-list'
 import { taskErrorMessage, type QuickAddTaskInput, type TaskFormColumns } from '#shared/validation/task'
 import { tasksSnapshotSchema, type TaskCompletionOp } from '#shared/task-outbox'
 import { normalizeTime } from '#shared/reminders'
-import { BULK_COLUMNS, taskCount, undoGroups, type BulkField } from '#shared/task-bulk'
+import { BULK_COLUMNS, assignableIds, taskCount, undoGroups, type BulkField } from '#shared/task-bulk'
 
 /** A row of the task list (open tasks only; completed one-time tasks are deleted, D40). */
 export interface TaskListItem {
@@ -49,6 +49,21 @@ interface CompleteResponse {
 
 const UNDO_TOAST_MS = 8000
 const NEEDS_CONNECTION = 'You’re offline. Only completing tasks works offline.'
+
+/** Save errors from the database's own rules (assignee trigger, D8 check, visibility trigger) in plain words. */
+function saveErrorMessage(error: { message: string } | null): string {
+  const message = error?.message ?? ''
+  if (message === 'assignee_not_member') {
+    return 'That person is no longer in the household.'
+  }
+  if (message.includes('tasks_private_assignment')) {
+    return 'A private task can only be assigned to you.'
+  }
+  if (message === 'only_creator_can_change_visibility') {
+    return 'Only the person who created this task can make it private or shared.'
+  }
+  return 'Could not save the task. Please try again.'
+}
 
 type TaskUpdate = Database['public']['Tables']['tasks']['Update']
 
@@ -607,8 +622,19 @@ export function useTasks() {
       toast(NEEDS_CONNECTION)
       return false
     }
-    const chosen = selectedTasks(ids)
+    const selected = selectedTasks(ids)
+    // Bulk "Assign to" leaves out private tasks that cannot go to that person (FB-015, D8).
+    const { ids: allowed, skipped } = field === 'assignedTo'
+      ? assignableIds(selected, value)
+      : {
+          ids: selected.map(t => t.id),
+          skipped: 0,
+        }
+    const chosen = selected.filter(t => allowed.includes(t.id))
     if (!chosen.length) {
+      if (skipped) {
+        toast('Private tasks can only be assigned to you.')
+      }
       return false
     }
     const previous = undoGroups(chosen.map(task => ({
@@ -620,7 +646,8 @@ export function useTasks() {
       await refresh()
       return false
     }
-    toast.success(`${description} for ${taskCount(chosen.length)}`, {
+    const skippedNote = skipped ? ` · ${taskCount(skipped)} kept (private)` : ''
+    toast.success(`${description} for ${taskCount(chosen.length)}${skippedNote}`, {
       duration: UNDO_TOAST_MS,
       action: {
         label: 'Undo',
@@ -649,9 +676,7 @@ export function useTasks() {
       : supabase.from('tasks').insert({ ...columns, household_id: householdId.value })
     const { data: row, error: saveError } = await query.select(TASK_COLUMNS).single()
     if (saveError || !row) {
-      return saveError?.message === 'assignee_not_member'
-        ? 'That person is no longer in the household.'
-        : 'Could not save the task. Please try again.'
+      return saveErrorMessage(saveError)
     }
     replace(row.id, toItem(row))
     return null

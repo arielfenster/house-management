@@ -23,6 +23,6 @@ Small vertical slices, each deployed when usable. Checkbox progress lives **only
 - Offline shopping/task sync (stay optional in Phase 6).
 - "Completed" filter paging and any history analytics — plain list per task is enough.
 - Multi-household switching UI (schema-ready only).
-- Private-task **UI** (the "Private" toggle) — deferred by decision D15; DB/RLS support still built and tested.
+- ~~Private-task **UI**~~ — shipped in FB-015 (D44): Shared / Private choice in the form, Private section above Shared.
 - Original-schedule recurrence option (completion-based only for now).
 - Realtime for anything but shopping.

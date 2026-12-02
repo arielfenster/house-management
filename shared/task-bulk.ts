@@ -34,3 +34,26 @@ export function undoGroups(previous: readonly { id: string, value: string | null
 export function taskCount(n: number): string {
   return n === 1 ? '1 task' : `${n} tasks`
 }
+
+export interface AssignableTask {
+  id: string
+  visibility: 'private' | 'shared'
+  createdBy: string | null
+}
+
+/**
+ * Bulk "Assign to" (FB-015, D8): a private task can only be unassigned or assigned to its creator, so the tasks that
+ * would break that rule are left out (and counted) instead of failing the whole update.
+ */
+export function assignableIds(tasks: readonly AssignableTask[], assignee: string | null): {
+  ids: string[]
+  skipped: number
+} {
+  const ids = tasks
+    .filter(task => task.visibility === 'shared' || assignee === null || assignee === task.createdBy)
+    .map(task => task.id)
+  return {
+    ids,
+    skipped: tasks.length - ids.length,
+  }
+}

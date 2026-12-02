@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { REMINDER_DAY_OPTIONS, REMINDER_HOUR_OPTIONS, reminderDaysLabel, reminderHoursLabel } from '#shared/reminders'
 import * as v from 'valibot'
-import { Trash2Icon } from '@lucide/vue'
+import { LockIcon, Trash2Icon, UsersIcon } from '@lucide/vue'
 import type { HouseholdMember } from '~/composables/use-household-members'
 import type { TaskListItem } from '~/composables/use-tasks'
 import { RECURRENCE_INTERVAL_MAX, RECURRENCE_INTERVAL_MIN, RECURRENCE_UNITS, addDays, type RecurrenceUnit } from '#shared/recurrence'
@@ -43,6 +43,8 @@ const rooms = useTaskList('rooms')
 const open = defineModel<boolean>('open', { required: true })
 
 const { settings: reminderSettings } = useReminderSettings()
+const { membership } = useMembership()
+const userId = computed(() => membership.value?.userId ?? null)
 
 /** Starting "Remind me" for a task without its own timing: on due time if it has a time, else on the due date. */
 function defaultRemind(hasTime: boolean): { remindDaysBefore: string, remindHoursBefore: string } {
@@ -78,6 +80,7 @@ function initialValues(): TaskFormValues {
       : defaultRemind(Boolean(task?.dueTime))),
     categoryId: task?.categoryId ?? '',
     roomId: task?.roomId ?? '',
+    visibility: task?.visibility ?? 'shared',
   }
 }
 
@@ -196,15 +199,38 @@ const unitOptions = computed(() => {
   }))
 })
 
+// Private tasks (FB-015, D8): only the creator sees them, so they can only be unassigned or assigned to the creator.
+// Only the creator may change who can see a task (the database refuses anyone else), so others do not get the choice.
+const isPrivate = computed(() => form.visibility === 'private')
+const canChangeVisibility = computed(() => !props.task || props.task.createdBy === userId.value)
+const assigneeNote = ref('')
+
+function setVisibility(visibility: TaskFormValues['visibility']) {
+  form.visibility = visibility
+  assigneeNote.value = ''
+  if (visibility === 'private' && form.assignedTo && form.assignedTo !== userId.value) {
+    form.assignedTo = ''
+    assigneeNote.value = 'Private tasks can only be assigned to you, so the assignee was cleared.'
+  }
+}
+
+watch(open, (isOpen) => {
+  if (isOpen) {
+    assigneeNote.value = ''
+  }
+})
+
 const assigneeOptions = computed(() => [
   {
     value: '',
     label: 'Anyone',
   },
-  ...props.members.map(m => ({
-    value: m.id,
-    label: m.displayName,
-  })),
+  ...props.members
+    .filter(m => !isPrivate.value || m.id === userId.value)
+    .map(m => ({
+      value: m.id,
+      label: m.displayName,
+    })),
 ])
 
 // One-tap dates (speed first): relative to today in the household timezone.
@@ -365,7 +391,29 @@ function remove() {
         @changed="emit('listsChanged')"
       />
 
-      <FormSelect id="task-assignee" v-model="form.assignedTo" label="Assigned to" :options="assigneeOptions" :error="errors.assignedTo" />
+      <!-- Private tasks (FB-015): only the creator chooses; private ones show under "Private" in the list. -->
+      <div v-if="canChangeVisibility" class="space-y-1.5">
+        <div class="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Who can see this task">
+          <Button type="button" :variant="isPrivate ? 'ghost' : 'outline'" size="sm" :aria-pressed="!isPrivate" @click="setVisibility('shared')">
+            <UsersIcon />
+            Shared
+          </Button>
+          <Button type="button" :variant="isPrivate ? 'outline' : 'ghost'" size="sm" :aria-pressed="isPrivate" @click="setVisibility('private')">
+            <LockIcon />
+            Private
+          </Button>
+        </div>
+        <p class="text-xs text-muted-foreground" aria-live="polite">
+          {{ isPrivate ? 'Only you can see this task.' : 'Everyone in the household can see this task.' }}
+        </p>
+      </div>
+
+      <div class="space-y-1.5">
+        <FormSelect id="task-assignee" v-model="form.assignedTo" label="Assigned to" :options="assigneeOptions" :error="errors.assignedTo" />
+        <p v-if="assigneeNote" class="text-xs text-muted-foreground" role="status">
+          {{ assigneeNote }}
+        </p>
+      </div>
 
       <!-- Tasks with a due date (NOTIF-005, NOTIF-012): when to send the reminder; "Default" follows the Notifications page. -->
       <FormSelect

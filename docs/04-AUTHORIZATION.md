@@ -15,7 +15,7 @@ Supabase Auth (email + password only, email confirmation disabled, no emails sen
 - Both raise stable error messages the UI maps to text: `not_authenticated`, `already_in_household`, `invalid_name`, `invalid_timezone`, `invalid_invite_code`. Execute is granted to `authenticated` only.
 - Clients cannot insert into `households`/`household_members` directly (no insert policies). Rows are created **only by the two RPCs above**, called from the app (`supabase.rpc(...)`) during `/onboarding`. They are `security definer`, so they bypass RLS and enforce the rules themselves (caller authenticated, not already in a household, invite code valid). Without this, any user could insert a membership row for any household. Nothing is added by hand in the Supabase dashboard except for manual repairs.
 
-Private-task **UI** is deferred (D15), but the policies below are implemented and tested from Phase 1.
+Private tasks have a UI since FB-015 (D44); the policies below are implemented and tested from Phase 1.
 
 ## Policy rules
 `auth.uid()` is a Supabase SQL function returning the `id` from the caller's JWT, i.e. the primary key of `auth.users`. It is not a foreign key itself: columns such as `created_by`, `user_id`, `assigned_to` are real foreign keys to `auth.users(id)` (and `profiles.id` equals the same uuid), and a policy like `created_by = auth.uid()` just compares that column with the caller's id. No lookup in `profiles` is involved.

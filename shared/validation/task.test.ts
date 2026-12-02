@@ -19,6 +19,7 @@ function form(overrides: Partial<TaskFormValues> = {}): TaskFormValues {
     remindHoursBefore: '',
     categoryId: '',
     roomId: '',
+    visibility: 'shared',
     ...overrides,
   }
 }
@@ -96,7 +97,14 @@ describe('taskFormToColumns', () => {
       remind_hours_before: null,
       category_id: null,
       room_id: null,
+      visibility: 'shared',
     })
+  })
+
+  it('writes the visibility (FB-015)', () => {
+    const out = v.parse(taskFormSchema, form({ visibility: 'private', assignedTo: MEMBER }))
+    expect(taskFormToColumns(out)).toMatchObject({ visibility: 'private', assigned_to: MEMBER })
+    expect(v.safeParse(taskFormSchema, form({ visibility: 'secret' as 'private' })).success).toBe(false)
   })
 
   it('writes recurrence for recurring tasks', () => {

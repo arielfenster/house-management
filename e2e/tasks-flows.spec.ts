@@ -281,3 +281,48 @@ test('phone layout: no sideways scrolling, 44px touch targets, nav visible', asy
     await deleteUser(user.email)
   }
 })
+
+test('private task: shown under "Private" above "Shared", and back to one list when made shared (FB-015)', async ({ page }, testInfo) => {
+  const user = newUser(`private-${testInfo.project.name}`)
+  try {
+    await signUpWithHousehold(page, user)
+
+    await page.getByLabel('Quick add a task').fill('Descale the kettle')
+    await page.getByLabel('Quick add a task').press('Enter')
+    await expect(row(page, 'Descale the kettle')).toBeVisible()
+
+    const sheet = await openNewTaskForm(page, 'Book a dentist')
+    const visibility = sheet.getByRole('group', { name: 'Who can see this task' })
+    await expect(visibility.getByRole('button', { name: 'Shared' })).toHaveAttribute('aria-pressed', 'true')
+    await visibility.getByRole('button', { name: 'Private' }).click()
+    await expect(sheet.getByText('Only you can see this task.')).toBeVisible()
+    await sheet.getByRole('button', { name: 'Add task' }).click()
+    await expect(sheet).toBeHidden()
+
+    const privateTasks = page.getByRole('list', { name: 'Private tasks' })
+    const sharedTasks = page.getByRole('list', { name: 'Shared tasks' })
+    await expect(page.getByRole('heading', { name: /^Private/ })).toBeVisible()
+    await expect(privateTasks.getByRole('listitem')).toHaveText([/Book a dentist/])
+    await expect(sharedTasks.getByRole('listitem')).toHaveText([/Descale the kettle/])
+    await page.reload()
+    await expect(privateTasks.getByRole('listitem')).toHaveText([/Book a dentist/])
+
+    // Grouped: the room/category headings sit inside each section.
+    await page.getByRole('button', { name: 'Filters', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Filters' }).getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Room' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('task-section-private').getByRole('heading', { name: /^No room/ })).toBeVisible()
+    await expect(page.getByTestId('task-section-shared').getByRole('heading', { name: /^No room/ })).toBeVisible()
+
+    // Made shared again: one list, no section headings.
+    await page.getByTestId('task-section-private').getByRole('button', { name: /Book a dentist/ }).click()
+    const edit = page.getByRole('dialog', { name: 'Edit task' })
+    await edit.getByRole('group', { name: 'Who can see this task' }).getByRole('button', { name: 'Shared' }).click()
+    await edit.getByRole('button', { name: 'Save' }).click()
+    await expect(edit).toBeHidden()
+    await expect(page.getByTestId('task-section-private')).toBeHidden()
+    await expect(page.getByTestId('task-section-all').getByRole('listitem')).toHaveCount(2)
+  } finally {
+    await deleteUser(user.email)
+  }
+})

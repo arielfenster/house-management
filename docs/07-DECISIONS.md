@@ -51,7 +51,7 @@ Confirmed. See 08-DEPLOYMENT.md.
 After signing up, the new member enters the household's invite code (or opens a shareable link `/join/<code>` that pre-fills it; if logged out, they sign in/up first and then return to the join step). The creator simply sends the code or link by any messenger. Codes are long and random, rotatable, and the join RPC rejects users already in a household.
 Implementation (FOUNDATION-009): `/join/<code>` forwards to `/onboarding?code=<code>` (Join mode, code pre-filled; members are sent to the app). The join field also accepts a whole pasted link (`parseInviteCode`, `shared/validation/household.ts`). After creating, onboarding shows the invite (copy link/code, Web Share where available) before entering the app; afterwards it lives in the account sheet (FOUNDATION-010, see 05-UI-UX-GUIDELINES.md). 2026-11-23.
 
-### D15 — Private-task UI deferred (Q6)
+### D15 — Private-task UI deferred (Q6) — replaced by D44 (FB-015, 2026-12-02)
 The database/RLS foundation (visibility, creator ownership, private-assignment rule) is still built and tested in Phase 1, but **no "Private" toggle or private-task UI ships in v1**; all tasks created from the UI are `shared`. To add later (see `features/TASKS.md` "Deferred"). Notes keep their private/shared columns with no UI.
 
 ### D16 — Shopping section deletion removes its items, with undo toast (Q8)
@@ -152,6 +152,9 @@ Tasks get an optional **due time** (household timezone). With a time, the remind
 
 ### D43 — Daily overdue reminders until a task is done (FB-009)
 User decision 2026-11-30 (after FB-006). Replaces "one reminder per occurrence, nothing once overdue" (NOTIF-006). While an open task is past due, each recipient gets one reminder **a day at their reminder hour** until it is completed; a task with a due time also gets one an hour after that time on the due date. On by default with a per-member switch on the Notifications page (`profiles.overdue_reminders_enabled`). `reminder_log` gains `kind` + `remind_on` (key: task, user, due date, kind, day). Alternatives: once only (an hour after); a capped number of days. Also changed: a recipient with no device is skipped **without** claiming, so a member who turns notifications on later the same day (e.g. after being assigned a task) still gets that day's reminder; before, the reminder was marked `no_devices` and never sent. Consequences: a long-overdue task reminds daily until completed or its date is changed — that is the intent; turn the switch off to stop it.
+
+### D44 — Private tasks in the UI: a Private section above Shared (FB-015)
+User decision 2026-12-02. Replaces D15 (private-task UI deferred). The task form gets a Shared / Private choice, shown on new tasks and, when editing, only to the task's creator (the database refuses anyone else). A private task keeps the D8 rule: the form offers only Anyone and yourself as assignee, and bulk "Assign to" another member leaves private tasks out (counted in the toast) instead of failing the whole update. The list shows a **Private** section above a **Shared** section whenever a private task is shown (after search, filters and tabs); with none it is one list, as before. Group by headings sit inside each section. Quick add stays shared. Alternatives: a separate table (would duplicate completions, reminders, RPCs, the outbox and bulk edit, and switching would change the task's id — rejected); a private-only component or page (duplicates the list's selection, undo and search); a Visibility filter or Group by option (kept as a possible later addition). Consequences: no migration; making a shared task private hides it from the other member at once.
 
 ## Still open
 - None.

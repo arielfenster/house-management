@@ -52,7 +52,8 @@ export const optionalIdSchema = v.pipe(
  * Task create/edit form (TASKS-007). Values are what the form holds (strings from inputs); the output is
  * normalized: trimmed text, `null` for empty optional fields, a number interval. Recurring tasks need an
  * interval, a unit and a next due date; one-time tasks have an optional due date.
- * Category and room come from CreatableSelect (TASKS-008); visibility is always shared in v1 (D15).
+ * Category and room come from CreatableSelect (TASKS-008). Private tasks (FB-015, D44): the form only offers
+ * Anyone / yourself as assignee while Private is on; the database enforces it (D8).
  */
 export const taskFormSchema = v.pipe(
   v.object({
@@ -107,6 +108,7 @@ export const taskFormSchema = v.pipe(
     ),
     categoryId: optionalIdSchema,
     roomId: optionalIdSchema,
+    visibility: v.picklist(['private', 'shared']),
   }),
   v.forward(
     v.check(
@@ -142,6 +144,8 @@ export interface TaskFormValues {
   /** '' = None. */
   categoryId: string
   roomId: string
+  /** Private: only the creator sees the task (FB-015). */
+  visibility: 'private' | 'shared'
 }
 
 export type TaskFormOutput = v.InferOutput<typeof taskFormSchema>
@@ -160,6 +164,7 @@ export interface TaskFormColumns {
   remind_hours_before: number | null
   category_id: string | null
   room_id: string | null
+  visibility: 'private' | 'shared'
 }
 
 export function taskFormToColumns(form: TaskFormOutput): TaskFormColumns {
@@ -179,6 +184,7 @@ export function taskFormToColumns(form: TaskFormOutput): TaskFormColumns {
     remind_hours_before: form.dueDate && form.dueTime ? form.remindHoursBefore : null,
     category_id: form.categoryId,
     room_id: form.roomId,
+    visibility: form.visibility,
   }
 }
 
