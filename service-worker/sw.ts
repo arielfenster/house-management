@@ -68,7 +68,9 @@ self.addEventListener('push', (event) => {
     body: payload.body,
     tag: payload.tag,
     icon: '/pwa-192x192.png',
-    badge: '/pwa-64x64.png',
+    // Status-bar icon (FB-017): Android uses only its alpha channel, so it must be a white shape on transparency;
+    // the app icon (opaque square) showed as a plain box. Source: scripts/notification-badge.svg.
+    badge: '/notification-badge.png',
     data: { url: payload.url },
   }))
 })
