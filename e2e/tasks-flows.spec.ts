@@ -306,6 +306,8 @@ test('private task: shown under "Private" above "Shared", assigned to you, and b
     const sharedTasks = page.getByRole('list', { name: 'Shared tasks' })
     await expect(page.getByRole('heading', { name: /^Private/ })).toBeVisible()
     await expect(privateTasks.getByRole('listitem')).toHaveText([/Book a dentist/])
+    // The assignment is explicit: the row names you (FB-016).
+    await expect(privateTasks.getByRole('listitem')).toContainText(`Assigned to:${user.displayName}`)
     await expect(sharedTasks.getByRole('listitem')).toHaveText([/Descale the kettle/])
     await page.reload()
     await expect(privateTasks.getByRole('listitem')).toHaveText([/Book a dentist/])

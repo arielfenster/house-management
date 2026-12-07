@@ -53,12 +53,11 @@ interface MetaItem {
   text: string
 }
 
-// Recurrence, assignee, category, room — each with its own icon so they read apart at a glance. Private tasks are
-// always the viewer's own (FB-016), so their rows leave the assignee out.
+// Recurrence, assignee, category, room — each with its own icon so they read apart at a glance.
 const meta = computed(() => {
   const items: (MetaItem | null)[] = [
     recurrence.value ? { key: 'recurrence', icon: RepeatIcon, label: 'Repeats', text: recurrence.value } : null,
-    props.assigneeName && props.groupedBy !== 'assignee' && props.task.visibility !== 'private' ? { key: 'assignee', icon: UserRoundIcon, label: 'Assigned to', text: props.assigneeName } : null,
+    props.assigneeName && props.groupedBy !== 'assignee' ? { key: 'assignee', icon: UserRoundIcon, label: 'Assigned to', text: props.assigneeName } : null,
     props.task.categoryName && props.groupedBy !== 'category' ? { key: 'category', icon: TagIcon, label: 'Category', text: props.task.categoryName } : null,
     props.task.roomName && props.groupedBy !== 'room' ? { key: 'room', icon: DoorOpenIcon, label: 'Room', text: props.task.roomName } : null,
   ]
