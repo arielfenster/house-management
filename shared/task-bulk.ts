@@ -38,19 +38,18 @@ export function taskCount(n: number): string {
 export interface AssignableTask {
   id: string
   visibility: 'private' | 'shared'
-  createdBy: string | null
 }
 
 /**
- * Bulk "Assign to" (FB-015, D8): a private task can only be unassigned or assigned to its creator, so the tasks that
- * would break that rule are left out (and counted) instead of failing the whole update.
+ * Bulk "Assign to" (FB-016): private tasks are always assigned to their creator (the only one who sees them), so
+ * they are left out (and counted) while shared tasks are updated.
  */
-export function assignableIds(tasks: readonly AssignableTask[], assignee: string | null): {
+export function assignableIds(tasks: readonly AssignableTask[]): {
   ids: string[]
   skipped: number
 } {
   const ids = tasks
-    .filter(task => task.visibility === 'shared' || assignee === null || assignee === task.createdBy)
+    .filter(task => task.visibility === 'shared')
     .map(task => task.id)
   return {
     ids,

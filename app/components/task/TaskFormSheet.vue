@@ -199,38 +199,28 @@ const unitOptions = computed(() => {
   }))
 })
 
-// Private tasks (FB-015, D8): only the creator sees them, so they can only be unassigned or assigned to the creator.
-// Only the creator may change who can see a task (the database refuses anyone else), so others do not get the choice.
+// Private tasks (FB-015, FB-016): only the creator sees them, so they are assigned to the creator automatically and
+// "Assigned to" is hidden. Only the creator may change who can see a task (the database refuses
+// anyone else), so others do not get the choice.
 const isPrivate = computed(() => form.visibility === 'private')
 const canChangeVisibility = computed(() => !props.task || props.task.createdBy === userId.value)
-const assigneeNote = ref('')
 
 function setVisibility(visibility: TaskFormValues['visibility']) {
   form.visibility = visibility
-  assigneeNote.value = ''
-  if (visibility === 'private' && form.assignedTo && form.assignedTo !== userId.value) {
-    form.assignedTo = ''
-    assigneeNote.value = 'Private tasks can only be assigned to you, so the assignee was cleared.'
+  if (visibility === 'private') {
+    form.assignedTo = userId.value ?? ''
   }
 }
-
-watch(open, (isOpen) => {
-  if (isOpen) {
-    assigneeNote.value = ''
-  }
-})
 
 const assigneeOptions = computed(() => [
   {
     value: '',
     label: 'Anyone',
   },
-  ...props.members
-    .filter(m => !isPrivate.value || m.id === userId.value)
-    .map(m => ({
-      value: m.id,
-      label: m.displayName,
-    })),
+  ...props.members.map(m => ({
+    value: m.id,
+    label: m.displayName,
+  })),
 ])
 
 // One-tap dates (speed first): relative to today in the household timezone.
@@ -404,16 +394,11 @@ function remove() {
           </Button>
         </div>
         <p class="text-xs text-muted-foreground" aria-live="polite">
-          {{ isPrivate ? 'Only you can see this task.' : 'Everyone in the household can see this task.' }}
+          {{ isPrivate ? 'Only you can see this task. It is assigned to you.' : 'Everyone in the household can see this task.' }}
         </p>
       </div>
 
-      <div class="space-y-1.5">
-        <FormSelect id="task-assignee" v-model="form.assignedTo" label="Assigned to" :options="assigneeOptions" :error="errors.assignedTo" />
-        <p v-if="assigneeNote" class="text-xs text-muted-foreground" role="status">
-          {{ assigneeNote }}
-        </p>
-      </div>
+      <FormSelect v-if="!isPrivate" id="task-assignee" v-model="form.assignedTo" label="Assigned to" :options="assigneeOptions" :error="errors.assignedTo" />
 
       <!-- Tasks with a due date (NOTIF-005, NOTIF-012): when to send the reminder; "Default" follows the Notifications page. -->
       <FormSelect

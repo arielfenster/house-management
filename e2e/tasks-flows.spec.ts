@@ -282,7 +282,7 @@ test('phone layout: no sideways scrolling, 44px touch targets, nav visible', asy
   }
 })
 
-test('private task: shown under "Private" above "Shared", and back to one list when made shared (FB-015)', async ({ page }, testInfo) => {
+test('private task: shown under "Private" above "Shared", assigned to you, and back to one list when made shared (FB-015, FB-016)', async ({ page }, testInfo) => {
   const user = newUser(`private-${testInfo.project.name}`)
   try {
     await signUpWithHousehold(page, user)
@@ -294,8 +294,11 @@ test('private task: shown under "Private" above "Shared", and back to one list w
     const sheet = await openNewTaskForm(page, 'Book a dentist')
     const visibility = sheet.getByRole('group', { name: 'Who can see this task' })
     await expect(visibility.getByRole('button', { name: 'Shared' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(sheet.getByLabel('Assigned to')).toBeVisible()
     await visibility.getByRole('button', { name: 'Private' }).click()
-    await expect(sheet.getByText('Only you can see this task.')).toBeVisible()
+    await expect(sheet.getByText('Only you can see this task. It is assigned to you.')).toBeVisible()
+    // Private tasks are assigned to their creator; the field is hidden (FB-016).
+    await expect(sheet.getByLabel('Assigned to')).toBeHidden()
     await sheet.getByRole('button', { name: 'Add task' }).click()
     await expect(sheet).toBeHidden()
 

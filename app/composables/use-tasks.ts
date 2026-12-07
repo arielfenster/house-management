@@ -113,7 +113,8 @@ function toItem(row: TaskRow): TaskListItem {
     categoryName: row.task_categories?.name ?? null,
     roomId: row.room_id,
     roomName: row.rooms?.name ?? null,
-    assignedTo: row.assigned_to,
+    // Private tasks are assigned to their creator (FB-016); one saved unassigned before that is shown so too.
+    assignedTo: row.visibility === 'private' ? row.created_by : row.assigned_to,
     remindDaysBefore: row.remind_days_before,
     remindHoursBefore: row.remind_hours_before,
     visibility: row.visibility === 'private' ? 'private' : 'shared',
@@ -623,9 +624,9 @@ export function useTasks() {
       return false
     }
     const selected = selectedTasks(ids)
-    // Bulk "Assign to" leaves out private tasks that cannot go to that person (FB-015, D8).
+    // Bulk "Assign to" leaves out private tasks: they stay assigned to their creator (FB-016).
     const { ids: allowed, skipped } = field === 'assignedTo'
-      ? assignableIds(selected, value)
+      ? assignableIds(selected)
       : {
           ids: selected.map(t => t.id),
           skipped: 0,
@@ -633,7 +634,7 @@ export function useTasks() {
     const chosen = selected.filter(t => allowed.includes(t.id))
     if (!chosen.length) {
       if (skipped) {
-        toast('Private tasks can only be assigned to you.')
+        toast('Private tasks stay assigned to you.')
       }
       return false
     }

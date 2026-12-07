@@ -40,18 +40,17 @@ describe('taskCount', () => {
   })
 })
 
-describe('assignableIds (FB-015)', () => {
+describe('assignableIds (FB-016)', () => {
   const tasks = [
-    { id: 'shared', visibility: 'shared' as const, createdBy: 'ariel' },
-    { id: 'mine', visibility: 'private' as const, createdBy: 'ariel' },
+    { id: 'shared', visibility: 'shared' as const },
+    { id: 'mine', visibility: 'private' as const },
   ]
 
-  it('skips private tasks assigned to someone other than their creator', () => {
-    expect(assignableIds(tasks, 'noa')).toEqual({ ids: ['shared'], skipped: 1 })
+  it('leaves out private tasks: they stay with their creator', () => {
+    expect(assignableIds(tasks)).toEqual({ ids: ['shared'], skipped: 1 })
   })
 
-  it('keeps every task when assigning to the creator or to nobody', () => {
-    expect(assignableIds(tasks, 'ariel')).toEqual({ ids: ['shared', 'mine'], skipped: 0 })
-    expect(assignableIds(tasks, null)).toEqual({ ids: ['shared', 'mine'], skipped: 0 })
+  it('keeps every shared task', () => {
+    expect(assignableIds([tasks[0]!])).toEqual({ ids: ['shared'], skipped: 0 })
   })
 })
